@@ -119,6 +119,23 @@ Frontend-only status is never trusted. The result always comes from `verify()`, 
 4. Verifier uploads an edited file. Result: **Not Found** (hash differs).
 5. Issuer revokes the certificate. Verifier checks again. Result: **Revoked**.
 
+## 9A. Meaning of results (for the UI and the pitch)
+
+Wording matters. The UI and the pitch must not claim more than the contract proves.
+
+| On-chain result | Say this | Do not say this |
+|---|---|---|
+| `Valid` | "Registered on-chain and not revoked. Issued by `<address>` at `<block time>`." | "Authentic", "genuine", or "verified diploma" |
+| `Revoked` | "Registered on-chain, then revoked by `<address>` at `<block time>`." | "Fake" (the file may be real but withdrawn) |
+| `NotFound` | "No registration exists for this exact file. Any change to the file gives this result." | "Forged" (the file may be an unregistered original) |
+
+Additional rules for every result screen:
+
+1. Show the issuer address and its current approval (`isIssuer`) separately. A `Valid` result from a removed issuer is still `Valid` (D1), and the verifier should see that.
+2. Show that the check uses the exact file bytes. Filenames and extracted text are not part of the hash.
+3. Show that the contract does not prove the holder's identity or the content's truth (see SECURITY.md section 3.3).
+4. Never display personal data from the file on the result screen unless the holder has chosen to show it.
+
 ## 10. Milestones
 
 Aligned with the six-day plan in the master prompt.

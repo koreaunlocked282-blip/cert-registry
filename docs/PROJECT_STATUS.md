@@ -1,67 +1,74 @@
 # PROJECT_STATUS
 
-Last updated: 2026-12-03 (Phase 2 complete, awaiting review)
+Last updated: 2026-12-03 (Phase 3: final security review and deployment readiness)
 
 ## Current phase
 
-**Phase 2: Hardhat setup, smart contract implementation, automated tests.** Status: implementation and verification done. Waiting for review and approval before Phase 3. Nothing committed, pushed, or deployed.
+**Phase 3: Final security review and deployment readiness.** Review and documentation complete. Verification results recorded below. **Stopped for approval.** Phase 4 (Sepolia deployment) is not started and needs separate authorization.
 
-## Phase 2 results (actual command output)
+## Git state
+
+| Item | Value |
+|---|---|
+| Branch | `dev/phase-2-contract` |
+| Phase 2 commit (unchanged) | `d31d49e43397be48374674a178138674c71c9868` |
+| Phase 3 commit | see the final report (created after this document was written) |
+| Pushed | No |
+| `main` | Untouched. Not created by this work. |
+| GitHub repository | Not created |
+
+## Phase 3 results
+
+### Independent contract review
+
+- Findings: 13 (SR-01 to SR-13, see `docs/SECURITY.md` section 1.2)
+- Critical: 0. High: 0.
+- Medium: 3 (SR-01 first registration wins, SR-02 Valid is narrow, SR-03 irreversible revocation by removed issuer)
+- Low: 4 to 5 (SR-04 privacy by guessing, SR-05 admin-as-issuer, SR-06 no transfer or pause, SR-07 hash validity, SR-08 storage spam)
+- Informational: 4 (SR-09 to SR-12), plus SR-13 (test note)
+- **Code change required: none.** Phase 2 commit kept unchanged.
+
+### Dependency override compatibility
+
+- `serialize-javascript` 7.1.4 is a major version outside mocha's declared `^6.0.2`. Dev-only. Serial and parallel tests pass.
+- `tmp` 0.2.7 is outside `solc`'s exact `0.0.33`. Dev-only. The SMT helper API used by solc was checked directly.
+- `lodash` 4.18.1 and `ws` 8.23.1 are minor bumps. Low risk.
+- `ws` override is scoped to ethers; Hardhat's own `ws@7.5.14` is untouched.
+
+## Verification (actual outputs, see final report for full text)
 
 | Check | Command | Result |
 |---|---|---|
-| Compile | `npx hardhat compile` | Compiled 2 Solidity files successfully (evm cancun) |
-| Tests | `npx hardhat test` | **44 passing, 0 failing** |
-| Coverage | `npx hardhat coverage` | **Statements 100%, Branches 100%, Functions 100%, Lines 100%** for `CertificateRegistry.sol` |
-| Static analysis | `slither . --hardhat-ignore-compile --exclude-dependencies` | **0 results** across 102 detectors on 2 contracts |
-| Prod dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** |
-| Full dependency audit | `npm audit` | **0 critical, 0 high**, 9 moderate, 30 low (all dev-only; see SECURITY.md section 2.1a) |
-| Final verification (commit candidate) | clean compile, 44 tests (serial and parallel), coverage, Slither, both audits | see "Final results" below |
+| Clean compile | `npx hardhat clean && npx hardhat compile` | Compiled successfully (see final report) |
+| Compiler | build-info | `solcVersion: 0.8.24` |
+| Serial tests | `npx hardhat test` | 44 passing, 0 failing |
+| Parallel tests | `npx hardhat test --parallel` | 44 passing, 0 failing |
+| Coverage | `npx hardhat coverage` | 100% statements, branches, functions, lines (`CertificateRegistry.sol`) |
+| Slither | `npm run slither` | 0 results, 102 detectors |
+| Production audit | `npm audit --omit=dev` | 0 vulnerabilities |
+| Full audit | `npm audit` | 0 critical, 0 high, 9 moderate, 30 low (all dev-only) |
 
-## Final results (dependency review, commit candidate)
+## Documentation status
 
-- Solidity: `0.8.24` (solc package pinned exactly; build-info `solcVersion: 0.8.24`)
-- Tests: 44 passing serial; 44 passing with `--parallel`
-- Coverage: 100% statements, branches, functions, lines (`CertificateRegistry.sol`)
-- Slither: 0 results across 102 detectors
-- `npm audit --omit=dev`: 0 vulnerabilities
-- `npm audit`: 0 critical, 0 high, 9 moderate, 30 low, all dev-only, no safe non-breaking fix remaining (SECURITY.md 2.1a)
-- Overrides in `package.json`: lodash 4.18.1, serialize-javascript 7.1.4, tmp 0.2.7, ws 8.23.1 (scoped to ethers v5/v6). Compatibility risks documented in SECURITY.md 2.1b.
-- Git: branch `dev/phase-2-contract`, commit created locally, not pushed; `main` untouched
-
-## Phase 2 final status
-
-Approved technically (conditional on this dependency review). Commit pending your push approval. Phase 3 not started.
+| File | Status |
+|---|---|
+| `docs/SECURITY.md` | Rewritten for Phase 3: independent review, dependency compatibility matrix, what SHA-256 does and does not prove, deployment prerequisites |
+| `docs/SPEC.md` | Updated: section 9A "Meaning of results" (UI wording rules), D9 to D12 |
+| `docs/ARCHITECTURE.md` | Updated: tooling rows, risks R11 to R14 |
+| `README.md` | Rewritten: problem, scope, on-chain and off-chain split, proof limits, contract, commands, verification, deployment prerequisites, limitations, team table |
+| `docs/PROJECT_STATUS.md` | This file |
 
 ## Completed
 
-- [x] Hardhat 2.30.0 project in `contracts/` with toolbox 5, solidity-coverage 0.8.17
-- [x] `solc` pinned exactly to 0.8.24 (offline compiler, see SECURITY.md section 3)
-- [x] `ICertificateRegistry.sol` updated: `admin()`, zero-input errors, issuer-state errors, `revokedAt` in `verify()`
-- [x] `CertificateRegistry.sol` implemented (no external calls, custom errors, one-way revocation)
-- [x] `contracts/test/CertificateRegistry.test.js`: 44 tests across admin, issuer, revoke, removed-issuer, verify, isIssuer, and a full demo-flow test
-- [x] Requirement coverage for the 10 review items (see table below)
-- [x] `docs/SPEC.md` updated with D9-D12 and new errors
-- [x] `docs/SECURITY.md` written with real Slither and audit output
-- [x] `docs/ARCHITECTURE.md` (Phase 1)
-- [x] `.env.example` files (placeholders only)
-- [x] `contracts/package.json` scripts: `compile`, `test`, `coverage`, `slither`, `clean`
-- [x] `.gitignore` updated for coverage output
-
-## Review item coverage
-
-| # | Requirement | How it is met | Test(s) |
-|---|---|---|---|
-| 1 | Reject `address(0)` as issuer | `InvalidAddress` in `addIssuer` | "rejects the zero address with InvalidAddress" |
-| 2 | Reject `bytes32(0)` as hash | `InvalidHash` in `issue`; zero is NotFound in `revoke`/`verify` | "rejects the zero hash with InvalidHash"; zero-hash revoke and verify tests |
-| 3 | Admin and issuer access explicitly tested | Every guard has a positive and a negative test | Admin, Issuer, and Revoke `describe` blocks |
-| 4 | Admin as issuer: prevent or document | Documented and tested: roles are independent (D11) | "allows the admin to also be approved as an issuer"; "keeps admin rights if the admin removes itself" |
-| 5 | Issuer, timestamps, status returned correctly | Exact value checks against block timestamps | "returns Valid with the correct issuer and issuance timestamp"; "returns Revoked with the revocation timestamp..." |
-| 6 | Removal does not invalidate old certificates | Status stays Valid, issuer address kept | "keeps previously issued certificates Valid after the issuer is removed" |
-| 7 | Removed original issuer can still revoke | D1 implemented and tested | "lets a removed original issuer revoke its previously issued certificate" |
-| 8 | Unauthorized, duplicate, double revoke, unknown hash, all custom errors | Every error in the interface has at least one test | See the `revertedWithCustomError` tests |
-| 9 | Edge cases and branch coverage | Zero inputs, re-approval, double removal, bulk issuance, one-byte file change; 100% branch coverage | Coverage report |
-| 10 | Interface, implementation, events, frontend spec consistent | Implementation `is ICertificateRegistry`, so the compiler enforces all signatures; events in interface are emitted by the implementation; SPEC updated to match | Compile success; SPEC section 4-6 |
+- [x] Hardhat 2.30.0 project in `contracts/`, toolbox 5.0.0, solidity-coverage 0.8.17
+- [x] `solc` pinned exactly to 0.8.24
+- [x] Contract and interface implemented; events, errors, decisions D1 to D12
+- [x] 44 tests covering all required cases
+- [x] Coverage 100%, Slither 0 results
+- [x] Dependency review: 0 high, 0 critical
+- [x] Independent contract review (Phase 3)
+- [x] Dependency override compatibility review (Phase 3)
+- [x] Documentation hardening (Phase 3)
 
 ## Decisions log
 
@@ -79,51 +86,65 @@ Approved technically (conditional on this dependency review). Commit pending you
 | D10 | Zero hash rejected in `issue`; zero is NotFound in `revoke`/`verify` | 2 |
 | D11 | Admin and issuer roles independent; admin is not an issuer by default | 2 |
 | D12 | Duplicate approval and removal of unapproved address revert | 2 |
+| Phase 3 | No contract code change. SR-01 to SR-13 documented. | 3 |
+| Phase 3 | Hardhat 2 kept. Hardhat 3 deferred. | 3 |
+| Phase 3 | Dev-only advisories accepted; no major forced upgrades | 3 |
 
-## Known issues and deviations (for review)
+## Known issues and deviations
 
-1. **Hardhat config is `.js`, not `.ts`.** The master prompt's folder sketch shows `hardhat.config.ts`. JS avoids a TypeScript runner for config; no functional difference. Team can ask for TS later.
-2. **Offline compiler override** in `hardhat.config.js` because the Solidity binary host is blocked in this sandbox. Version is asserted at build time. On a normal machine it can be removed.
-3. **Dev toolchain advisories remain** (14 high). The clean fix is Hardhat 3 / toolbox 7, a breaking migration. Not done in Phase 2. Needs team decision.
-4. **`npm audit fix` suggested `solc@0.5.0`.** Rejected. It would break the compiler target.
-5. **Not committed.** No commit has been made. The prompt asks for a development branch and reviewed commits; that happens after this review.
-
-## Pending for later phases
-
-- [ ] `README.md` stack section (TypeScript, Tailwind, RainbowKit, etc.) (A6 from Phase 1)
-- [ ] `docs/DEPLOYMENT.md`, `docs/DEMO_GUIDE.md` skeletons
-- [ ] `LICENSE` file (MIT pending confirmation)
-- [ ] Contract deployment script (`contracts/scripts/deploy.js`) and Etherscan verify setup (Phase 4)
+1. **Hardhat config is `.js`, not `.ts`.** The master prompt's sketch shows `hardhat.config.ts`. No functional difference.
+2. **Offline compiler override** in `hardhat.config.js`, because the Solidity binary host is blocked in this sandbox. Version is asserted at build time.
+3. **Dev-only advisories remain:** 9 moderate, 30 low. Fixes need major upgrades. Accepted (SECURITY.md 2.4).
+4. **Forced major and pre-1.0 versions via overrides:** `serialize-javascript` 7.1.4 and `tmp` 0.2.7 (SECURITY.md 2.3).
+5. **Contract-level design risks:** SR-01 (first registration wins) needs a team decision before production.
 
 ## Roadmap
 
 | Phase | Work | Exit check | Status |
 |---|---|---|---|
 | 1 | Audit and architecture | Report approved | Approved |
-| 2 | Hardhat setup, contract, tests, coverage, Slither | Tests green, 100% branches, Slither 0 high/critical | **Done, awaiting review** |
-| 3 | Security review write-up and any further hardening | Review signed off | Not started |
-| 4 | Sepolia deploy script, Etherscan verify, deployment record | Contract verified on Sepolia; address saved | Not started |
-| 5 | Frontend scaffold, wallet, hashing test vector, verification page | Hash tests pass; verify works without wallet | Not started |
-| 6 | Admin and issuer dashboards, event history, tx states | Each role's actions tested on Sepolia | Not started |
+| 2 | Contract, tests, coverage, Slither, dependency review | Verified and committed on `dev/phase-2-contract` | Approved (conditional, then dependency review approved) |
+| 3 | Independent security review, override compatibility, documentation | Review complete, verification recorded | **Done, awaiting approval** |
+| 4 | Sepolia deploy script, deployment, Etherscan verification | Contract verified on Sepolia; address recorded | Not started (needs separate authorization) |
+| 5 | Frontend scaffold, wallet, hashing with test vector, verification page | Hash tests pass; verify works without wallet | Not started |
+| 6 | Admin and issuer dashboards, event history, tx states | Actions tested on Sepolia | Not started |
 | 7 | UI polish, landing, how-it-works, about | Visual and responsive check | Not started |
 | 8 | Docs, diagrams, demo guide, pitch deck | Submission checklist | Not started |
-| 9 | Vercel deploy, end-to-end demo, final check | Full demo flow on live URL | Not started |
+| 9 | Vercel deploy, end-to-end demo | Demo flow passes on live URL | Not started |
 
-## Blocked / needs input
+## Phase 4 prerequisites
+
+See `docs/SECURITY.md` section 5 (P1 to P10). Summary:
+
+- P1: Phase 3 approved
+- P2: Separate admin and issuer wallets; admin not an issuer in deployment
+- P3: Test-only wallets, funded with Sepolia test ETH
+- P4: Local `.env` (not committed)
+- P5: Deployment script written and reviewed
+- P6: Post-deploy checks
+- P7: Etherscan verification with compiler `0.8.24`
+- P8: Team decision on SR-01
+- P9: Team decision on dev toolchain
+- P10: Frontend shows issuer address and `isIssuer` (Phase 5)
+
+## Blocked or needs input
 
 | Item | Needed from | Why |
 |---|---|---|
-| Approval of Phase 2 report | Team lead | Required before Phase 3 |
-| Decision on Hardhat 3 migration (dev advisories) | Team lead | Breaking change |
-| GitHub account or org and repo name | Team | Repo creation needs a confirmed target |
-| GitHub usernames for all 6 members | Each member | Submission needs commit history from all 6 |
-| License (MIT suggested) | Team | Choice belongs to the team |
-| Sepolia deployer wallet (test ETH) | Admin owner | Needed in Phase 4. Key stays local. |
+| Phase 3 approval | Team lead | Required before Phase 4 |
+| Phase 4 authorization (Sepolia) | Team lead | Separate approval required |
+| Decision on SR-01 (first registration wins) | Team | Needed before production use |
+| Decision on dev toolchain (Hardhat 2 kept or Hardhat 3 later) | Team lead | Optional now, needed for a clean audit |
+| Push approval for `dev/phase-2-contract` | Team lead | Push not done |
+| GitHub account or org and repo name | Team | Required before creating the repository |
+| GitHub usernames for all 6 members | Each member | Submission requires commit history from all 6 |
+| License (MIT suggested) | Team | Choice belongs to the team; `LICENSE` file not yet added |
+| Sepolia deployer and admin wallets (test ETH) | Admin owner | Needed in Phase 4. Keys stay local. |
 | WalletConnect project ID | Frontend owner | Needed in Phase 5 |
 
 ## Open questions
 
-1. Confirm license (MIT?).
-2. Keep Hardhat 2 with accepted dev-only advisories, or migrate to Hardhat 3 now?
-3. Keep `hardhat.config.js` or convert to TypeScript?
-4. Confirm the team pair split.
+1. Confirm MIT license.
+2. Keep Hardhat 2 for the project, or plan a Hardhat 3 branch after deployment?
+3. For SR-01, should registration be admin-only, or should the hash be bound to a holder address?
+4. Confirm the team pair split and fill in the team table in README.md.

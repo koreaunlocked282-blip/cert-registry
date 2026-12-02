@@ -1,145 +1,107 @@
-# Security Notes
+# Security Review
 
-Status: Phase 2 (contract). Frontend, Sepolia, and deployment sections are added in later phases.
+Status: Phase 3 (final security review and deployment readiness). Covers the contract at commit `d31d49e` and the dependency state in `contracts/package.json` at that commit.
 
-## 1. Contract analysis
+This document separates three things:
 
-### 1.1 Static analysis (Slither)
+1. **Independent review findings** for the contract (section 1). Each finding has a severity and a decision on whether it needs a code change.
+2. **Dependency analysis** (section 2): what `npm audit` reports, what each override changes, and whether the overrides are compatible with their parent packages.
+3. **Limitations and deployment prerequisites** (sections 3 and 4).
 
-Command: `npm run slither` (in `contracts/`)
+A passing Slither run and 100% coverage are evidence, not proof of security. The findings below are the reasons the contract is not "fully secure" just because the tools are green.
 
-Result, from the real run:
+---
 
-```
-INFO:Slither:. analyzed (2 contracts with 102 detectors), 0 result(s) found
-```
+## 1. Independent smart contract review
 
-- Critical: 0
-- High: 0
-- Medium: 0
-- Low / informational: 0
+Scope: `contracts/contracts/CertificateRegistry.sol` and `ICertificateRegistry.sol`, read from the committed source (`git show d31d49e:...`), not from earlier reports.
 
-Slither ran on a clean build (`hardhat clean` then `hardhat compile`) with `--exclude-dependencies`.
+### 1.1 Checklist results
 
-### 1.2 Access control review
-
-| Function | Guard | Test |
+| Check | Result | Evidence |
 |---|---|---|
-| `addIssuer`, `removeIssuer` | `onlyAdmin` (`NotAdmin`) | non-admin rejected in both |
-| `issue` | `onlyIssuer` (`NotIssuer`) | outsider, admin-without-role, removed issuer rejected |
-| `revoke` | `msg.sender == cert.issuer` (`NotOriginalIssuer`) | other issuer, admin, outsider, removed issuer for others' certs |
-| `verify`, `isIssuer`, `admin` | view, public | verified with an outsider caller |
+| Admin-only issuer management | Pass | `addIssuer` and `removeIssuer` use `onlyAdmin` (`NotAdmin`). Tests cover non-admin calls to both. |
+| Zero-address rejection | Pass | `addIssuer(address(0))` reverts `InvalidAddress`. Test: "rejects the zero address with InvalidAddress". |
+| Zero-hash rejection | Pass | `issue(bytes32(0))` reverts `InvalidHash`. `revoke(0)` and `verify(0)` treat zero as NotFound, since zero is never registered. |
+| Duplicate certificate issuance | Pass | `issue` reverts `AlreadyIssued` when the slot's `issuer` is non-zero, from any issuer. |
+| Only the original issuer can revoke | Pass | `revoke` compares `cert.issuer` with `msg.sender` and reverts `NotOriginalIssuer`. Tests cover another issuer, the admin, and an outsider. |
+| Removed issuers can still revoke their certificates | Pass, by design (D1) | `revoke` does not check `_issuers`. Test: "lets a removed original issuer revoke its previously issued certificate". |
+| Duplicate revocation rejection | Pass | `revoke` reverts `AlreadyRevoked`. Test present. |
+| Unknown certificate returns `NotFound` | Pass | `verify` returns `(NotFound, 0, 0, 0)` without reverting. |
+| Correct issuer and timestamps | Pass | `verify` returns the stored `issuer`, `issuedAt`, `revokedAt`. Tests compare against block timestamps. |
+| Event emission and parameters | Pass | Four events emitted with the stored values. Test assertions check each event's arguments. |
+| Reentrancy and external calls | Pass | No `call`, `delegatecall`, `transfer`, `send`, `staticcall`, or interface call to another contract in the source. |
+| Integer and timestamp handling | Pass, with note | `uint64(block.timestamp)` cannot overflow in practice. Timestamps are recorded only, never used for authorization. |
+| Access-control and state-transition edges | Pass, with findings | See 1.2. |
 
-### 1.3 State transition review
+### 1.2 Findings
 
-- Certificate: `NotFound -> Valid -> Revoked`. No transition goes back.
-- `issue` can only write a slot whose `issuer` is zero (`AlreadyIssued` otherwise).
-- `revoke` can only flip `revoked` from false to true (`AlreadyRevoked` otherwise).
-- Issuer: `not approved <-> approved`, driven only by the admin. Certificate data is never changed by these transitions (D1).
+Severity scale used here: **Critical / High** = loss of funds, integrity, or access that can be exploited without special trust; **Medium** = integrity or trust-model weakness that needs an approved actor or a specific condition; **Low** = limited impact or operational risk; **Informational** = note for the team.
 
-### 1.4 Duplicate registration
+No Critical or High finding was found. **No code change is required for Phase 3.** The Phase 2 commit (`d31d49e`) is kept unchanged.
 
-`issue()` checks `issuer != address(0)` on the slot before writing. A duplicate from the same or a different issuer reverts with `AlreadyIssued`. Tested.
-
-### 1.5 Issuer removal
-
-Removing an issuer changes only `_issuers[addr]`. It does not change `_certificates`. Tests confirm that a removed issuer's certificates stay `Valid`, and that the removed original issuer can still revoke them (D1).
-
-### 1.6 Reentrancy
-
-The contract makes no external calls (no ETH transfer, no token call, no callback). Reentrancy is therefore not possible through this contract, and no guard is added. Tested indirectly by the absence of external calls; a reentrancy test would have no target.
-
-### 1.7 Integer and timestamp handling
-
-- Timestamps are stored as `uint64(block.timestamp)`. `uint64` holds dates far beyond any realistic use.
-- Miners can shift `block.timestamp` by a small amount. This affects only the recorded time, not any access decision. The contract does not use timestamps for authorization.
-
-### 1.8 Input validation
-
-| Input | Rule | Error |
-|---|---|---|
-| issuer address in `addIssuer` | non-zero | `InvalidAddress` |
-| hash in `issue` | non-zero | `InvalidHash` |
-| hash in `revoke` / `verify` | zero is never registered | `NotFound` / `NotFound` status |
-
-## 2. Dependency audit
-
-Command: `npm audit`
-
-| Scope | Result |
-|---|---|
-| Production dependencies (`npm audit --omit=dev`) | 0 vulnerabilities. The contract ships with no runtime dependency. |
-| Full project (`npm audit`), before the dependency review | 0 critical, 13 high, 10 moderate, 23 low |
-| Full project (`npm audit`), after the dependency review | **0 critical, 0 high**, 9 moderate, 30 low |
-
-Development-only findings still open (all in test, build, or coverage tooling; none in the deployed contract):
-
-| Package | Severity | Direct? | Affects | Fix |
+| ID | Severity | Finding | Requires code change? | Decision |
 |---|---|---|---|---|
-| `@nomicfoundation/hardhat-toolbox` | moderate | yes | local dev | toolbox 7 (Hardhat 3), breaking |
-| `solidity-coverage` | moderate | yes | local coverage run | 0.8.0, breaking |
-| `bn.js`, `ethjs-unit`, `number-to-bn`, `web3-utils` | moderate | no (via solidity-coverage) | local coverage run | follows solidity-coverage 0.8.0 |
-| `glob` 10.5.0 (via mocha 11.8.0) | moderate | no | local test runner | fix needs glob 13.x (major); not applied |
-| `minimatch` 9.0.9 (via mocha 11.8.0) | moderate | no | local test runner | fix needs minimatch 11.x (major); not applied |
-| `mocha` 11.8.0 | moderate | no | local test runner | inherits glob/minimatch/diff advisories; fix needs mocha 12.x (major); not applied |
-| `diff` 7.0.0 (via mocha 11.8.0) | low | no | local test runner | fix needs diff 8.0.3+ (major); not applied |
-| 29 other low-severity advisories | low | mostly no | local dev (`ethers` v5 in gas reporter, `secp256k1`, `ethereumjs-util`, `@ethersproject/*`, Hardhat chain tooling) | Non-major fix is `npm audit fix`, but several need Hardhat 3, toolbox 7, or a newer eth-gas-reporter pinned by toolbox 5; not applied. `ethers@5` is used only by the optional gas reporter (`REPORT_GAS`). |
+| SR-01 | Medium | **First registration wins (issuer squatting).** Any approved issuer can call `issue(hash)` for a file it did not issue. The legitimate issuer's later `issue()` then reverts `AlreadyIssued`, and the certificate is attributed to the wrong issuer. The contract cannot tell which issuer "owns" a file. | No, for v1. A real fix needs a design choice (for example, admin-only registration, or binding the hash to the holder's address). | Accepted for the demo. Decision needed before any production use. The UI must show the issuer address on every result. |
+| SR-02 | Medium | **`Valid` is narrower than it sounds.** `Valid` means "registered by an address and not revoked". It does not mean the file's content is true, and it does not mean the issuer is still approved (D1 keeps `Valid` after removal). | No. Wording and UI change. | The verifier UI must say "Registered and not revoked", show the issuer address, and show the issuer's current approval (`isIssuer`) separately. Added to `docs/SPEC.md` section 9A. |
+| SR-03 | Medium | **Irreversible revocation by an issuer that is removed or compromised.** A removed issuer keeps power over its own certificates (D1), and revocation is one-way (D4). If its key is compromised, the attacker can revoke every certificate that issuer ever issued. The admin cannot reverse this. | No, for v1. An admin override would be a design change that weakens D3. | Accepted per D1 and D4. Documented. Operational control is the mitigation: protect issuer keys, and do not use an issuer key for other things. |
+| SR-04 | Low to Medium (privacy) | **Public hashes can be guessed.** A hash is public. If an attacker knows the exact file bytes (for example, a template with predictable fields and PDF metadata), they can confirm that a person holds a certificate from a given issuer. SHA-256 is one-way, but it does not hide low-entropy or predictable inputs. | No. Cannot be fixed after registration. | Accepted and documented (section 3). Recommendation: no personal data in the file's visible metadata, and no predictable filenames or timestamps in the issued PDF. |
+| SR-05 | Low (operational) | **Single admin, and admin may also be an issuer (D11).** One key controls issuer approval. If the admin key is also an issuer key, one compromise lets an attacker approve an issuer and then register fake certificates. | No code change. A deployment rule is needed. | Deployment prerequisite (section 4): the admin key and every issuer key must be different wallets, and the admin address must not be approved as an issuer in production. |
+| SR-06 | Low | **No admin transfer, no pause, no upgrade path.** If the admin key is lost, issuer management is lost. The contract cannot be paused. | No, for v1 (D5). | Documented as limitations (section 3). A new deployment is the only recovery path. |
+| SR-07 | Low | **The contract cannot check that a hash is a real SHA-256.** It accepts any non-zero `bytes32`. If the frontend hashes with the wrong algorithm or the wrong bytes, the wrong value is stored, and it verifies only for someone who makes the same mistake. | No. Frontend responsibility. | Phase 5 tests must use a known SHA-256 test vector and check that the hash is computed over the raw file bytes. |
+| SR-08 | Low | **Storage growth and spam by approved issuers.** An approved issuer can register unlimited hashes, paying its own gas. There is no per-issuer quota. | No, for v1. | Accepted. The admin can remove a misbehaving issuer from future issuance (D1 keeps old records). |
+| SR-09 | Informational | **Reentrancy.** No external calls. No reentrancy guard is needed. | No. | Confirmed by reading the source. |
+| SR-10 | Informational | **Front-running.** Only approved issuers can call `issue` or `revoke` successfully (`revoke` is restricted to the original issuer). A mempool observer who is not an approved issuer cannot register or revoke. Hashes are visible in the mempool before inclusion, which is the same information that is public after inclusion (SR-04). | No. | Noted. |
+| SR-11 | Informational | **Timestamp accuracy.** `issuedAt` and `revokedAt` are block timestamps. Block proposers can shift them slightly. They are not used for any access decision. | No. | Noted. Documents should say "registered at (block time)". |
+| SR-12 | Informational | **Admin-as-issuer and the event `by` field.** `IssuerAdded` records `by = admin`. When the admin is also an issuer, the admin's issuance events look the same as any issuer's. | No. | Covered by SR-05's deployment rule. |
+| SR-13 | Informational | **Tests cover the intended behaviour, not the squatting case.** No test asserts the SR-01 behaviour as a documented characteristic. | No code change. Optional: add a characterization test in a later phase. | Noted. |
 
-### 2.1a Moderate and low review (Phase 2 final)
+### 1.3 Access control and state transitions (summary)
 
-Review result: **no further safe, non-breaking fix is available.**
+- Certificate: `NotFound -> Valid -> Revoked`. No transition goes backwards.
+- `issue` writes only into a slot whose `issuer` is zero.
+- `revoke` flips `revoked` from false to true once. It writes one storage slot (`revokedAt` and `revoked` share a slot).
+- Issuer approval: `not approved <-> approved`, changed only by the admin. Certificate records do not change when approval changes (D1).
 
-| Action taken | Result |
-|---|---|
-| `npm audit fix` (non-force) | Lockfile updated (glob 10.5.0, minimatch 9.0.9 nested copies). `package.json` unchanged. Advisory count unchanged: 9 moderate, 30 low. |
-| `npm audit fix --dry-run` | Confirmed every remaining item either needs a major version (Hardhat 3, toolbox 7, solidity-coverage 0.8.0, mocha 12, glob 13, minimatch 11, diff 8) or has no patched version in its current major. |
-| Manual override for glob / minimatch / diff | Not applied. Overriding a transitive package across a major changes the API that mocha 11 uses. This is the "forced major" path the review rules forbid. |
+### 1.4 Events
 
-Decision: accept the 9 moderate and 30 low advisories as development-only, with the reasons above. Revisit with the Hardhat 3 migration decision in Phase 3 or later.
+| Event | Indexed fields | Data | Emitted by |
+|---|---|---|---|
+| `IssuerAdded(issuer, by)` | `issuer`, `by` | | `addIssuer` |
+| `IssuerRemoved(issuer, by)` | `issuer`, `by` | | `removeIssuer` |
+| `CertificateIssued(certificateHash, issuer, issuedAt)` | `certificateHash`, `issuer` | `issuedAt` | `issue` |
+| `CertificateRevoked(certificateHash, issuer, revokedAt)` | `certificateHash`, `issuer` | `revokedAt` | `revoke` |
 
-### 2.1b Compatibility risks from the overrides
+The frontend's history view reads these logs. It is a view of chain logs, not storage.
 
-**`serialize-javascript` 6.0.2 → 7.1.4 (major)**
-- Used by mocha 11 (`lib/nodejs/buffered-worker-pool.js`) only in `--parallel` test mode, and by worker-message parsing.
-- Risk: the serialized output format or options could differ across majors, so parallel mode could break.
-- Verified: `npx hardhat test` (serial) → 44 passing. `npx hardhat test --parallel` → 44 passing.
-- Not used by the contract, the compiler, or the deployed app.
+### 1.5 Reproducing the contract checks
 
-**`tmp` 0.0.33 → 0.2.7 (minor series jump, larger API surface change)**
-- Used by the `solc` npm package in `smtsolver.js` (SMT solver integration) and as a temp-file helper. The `solc` build we use does not enable the SMT checker, so this code path is not hit during compile.
-- Risk: temp-file creation behaviour changed between versions (the advisory fix itself is a behaviour change: symlink and path handling).
-- Verified: clean compile with solc 0.8.24 → 2 files compiled; 44 tests pass; coverage 100%; Slither 0 results.
-- Not used by the contract or the deployed app.
+```
+cd contracts
+npm run clean && npm run compile
+npm test
+npm run coverage
+npm run slither
+```
 
-**`lodash` 4.17.21 → 4.18.1 and `ws` 8.21.0 / 8.18.0 → 8.23.1 (same major)**
-- Low risk. Same major, patch and minor bumps. `ws` is scoped to ethers v5 and v6 only; Hardhat's own `ws@7` is untouched.
-- Verified: same test and coverage results.
+Results are recorded in `docs/PROJECT_STATUS.md`.
 
-If any of these overrides causes a problem later, remove the entry from `overrides` and re-run `npm install`. The advisory then returns, so the override should be kept only while the test suite stays green.
+---
 
-### 2.1 High-severity dependency review (13 advisories, all now resolved)
+## 2. Dependency analysis
 
-Source: `npm audit --json` before the review.
+### 2.1 Current audit state
 
-| # | Package | Installed | Vulnerable range | Patched | Direct? | Path | Advisory class | Affects |
-|---|---|---|---|---|---|---|---|---|
-| 1 | `ws` (via ethers v6) | 8.21.0 | `>=8.0.0 <8.23.0` (3 advisories: uninitialized memory, DoS x2) | 8.23.0+ | no | `ethers` -> `ws` | DoS, memory disclosure | local dev RPC / websocket use |
-| 2 | `ws` (via ethers v5 in eth-gas-reporter) | 8.18.0 | same | 8.23.0+ | no | `eth-gas-reporter` -> `@ethersproject/providers` -> `ws` | same | gas reporter only |
-| 3 | `lodash` | 4.17.21 | `4.0.0 - 4.17.23` (code injection via `_.template`; prototype pollution in `_.unset`/`_.omit`/`_.pullAt`) | 4.18.1 | no | ignition-core, typechain, hardhat | code injection, prototype pollution | build/dev; code is not used with untrusted input |
-| 4 | `serialize-javascript` | 6.0.2 | `<=7.1.2` (RCE via RegExp flags; CPU DoS; XSS) | 7.1.4 | no | mocha | RCE-class, DoS, XSS | test runner serialization |
-| 5 | `tmp` | 0.0.33 | `<=0.2.5` (symlink arbitrary write; path traversal) | 0.2.7 | no | `solc` (npm compiler package) -> `tmp` | arbitrary file write via symlink | compile-time temp files on the dev machine |
-| 6 | `@nomicfoundation/hardhat-toolbox` | 5.0.0 | `<=6.1.2` (inherits the advisories above through its dependencies) | 7.0.0 | yes | direct | inherited | local dev |
-| 7 | `@nomicfoundation/hardhat-chai-matchers` | 2.1.2 | inherits `ethers` / `ws` | fixed by overrides | no | toolbox -> chai-matchers -> ethers | inherited | local tests |
-| 8 | `@nomicfoundation/hardhat-ethers` | 3.1.4 | inherits `ethers` | fixed by overrides | no | toolbox -> hardhat-ethers -> ethers | inherited | local tests |
-| 9 | `@nomicfoundation/hardhat-ignition` | 0.15.x | inherits `lodash` | fixed by overrides | no | toolbox -> ignition | inherited | local dev |
-| 10 | `@nomicfoundation/hardhat-ignition-ethers` | 0.15.17 | inherits `ethers` / `lodash` | fixed by overrides | no | toolbox -> ignition-ethers | inherited | local dev |
-| 11 | `@nomicfoundation/ignition-core` | 0.15.15 | inherits `lodash` / `ethers` | fixed by overrides | no | ignition-ethers -> ignition-core | inherited | local dev |
-| 12 | `@typechain/ethers-v6` | 0.5.1 | inherits `ethers` | fixed by overrides | no | toolbox -> typechain | inherited | local dev |
-| 13 | `@typechain/hardhat` | 9.1.0 | inherits `ethers` | fixed by overrides | no | toolbox -> typechain-hardhat | inherited | local dev |
+| Scope | Command | Result (commit `d31d49e`) |
+|---|---|---|
+| Production dependencies | `npm audit --omit=dev` | 0 vulnerabilities |
+| Full project | `npm audit` | 0 critical, **0 high**, 9 moderate, 30 low |
 
-Items 6-13 are inherited. They were flagged only because a vulnerable package sits below them. Fixing the root packages cleared them.
+Every remaining moderate and low advisory is in a development-only package. None is in the deployed contract, and none is in any frontend runtime. Section 2.4 lists them.
 
-**Fix applied (no major upgrades, no compiler change):**
+### 2.2 Overrides: what they are and why they exist
+
+The `overrides` block in `contracts/package.json` forces patched versions of transitive packages. Each override was added to remove a high-severity advisory without a major migration of Hardhat.
 
 ```json
 "overrides": {
@@ -151,54 +113,161 @@ Items 6-13 are inherited. They were flagged only because a vulnerable package si
 }
 ```
 
-- `ws` is scoped to ethers so Hardhat's own `ws@7` (not affected) is left alone.
-- The overrides are patch or minor bumps within the same major version of each package.
-- Result: 44 tests still pass; Slither still reports 0 results; coverage stays 100%.
+The `ws` override is scoped. It applies only under `ethers` (v6) and `@ethersproject/providers` (v5). Hardhat's own `ws@7.5.14` is not changed.
 
-**Breaking-change check** for the overridden packages. Changelogs were NOT read line by line; the evidence is the test run, the clean compile, and the coverage run.
-- `lodash` 4.17.21 -> 4.18.1: same major.
-- `ws` 8.21 -> 8.23: same major.
-- `tmp` 0.0.33 -> 0.2.7: a larger jump, but it is used only for temporary files during compile and the compile output is the same (verified by clean build and tests).
-- `serialize-javascript` 6 -> 7: a major bump. It is used by the mocha test runner for serialization in parallel mode. Tests run serially and all 44 pass after the change. Recorded as a risk in section 2.2.
+### 2.3 Compatibility assessment (declared ranges versus forced versions)
 
-### 2.2 Why Hardhat 3 was not adopted
+The table compares the range each parent package declares with the version the override forces. A forced version **outside** the parent's declared range is the real compatibility risk, because the parent was never tested with that version.
 
-Hardhat 3 is not required to clear the high-severity advisories, so it was not adopted (per the review instruction: no migration only to reduce audit warnings).
+Installed versions were read from `node_modules` at commit `d31d49e`.
 
-- Hardhat 3 is expected to clear the remaining moderate `solidity-coverage` and `toolbox` findings. This was NOT tested. Migration would need an ESM config, a different test setup, and a new compiler integration, and the offline solc override would need rewriting.
-- Hardhat 2.30 is still supported for this project. Its remaining issues are dev-only moderate and low items.
-- Recommendation: stay on Hardhat 2 for Phase 2 and Phase 3. Revisit Hardhat 3 when the frontend or CI needs it.
+| Override | Parent package | Parent declares | Forced version | Within declared range? | Type of change | Used at runtime by |
+|---|---|---|---|---|---|---|
+| `serialize-javascript` 7.1.4 | `mocha@10.8.2` (via `hardhat-gas-reporter`) | `^6.0.2` | 7.1.4 | **No** | **Major, outside range** | mocha parallel worker serialization only |
+| `serialize-javascript` 7.1.4 | `mocha@11.8.0` (Hardhat's test runner) | `^6.0.2` | 7.1.4 | **No** | **Major, outside range** | mocha parallel worker serialization only |
+| `tmp` 0.2.7 | `solc@0.8.24` (our compiler) | `0.0.33` (exact) | 0.2.7 | **No** | **Pre-1.0 minor series, outside range** | `solc` SMT helper (`smtsolver.js`); not enabled in our build |
+| `tmp` 0.2.7 | `solc@0.8.26` (nested in Hardhat) | `0.0.33` (exact) | 0.2.7 | **No** | Pre-1.0 minor series, outside range | Hardhat's nested solc, not the compile path we use (our compile uses the 0.8.24 build) |
+| `lodash` 4.18.1 | `@nomicfoundation/ignition-core@0.15.15` | `4.17.21` (exact) | 4.18.1 | No | Minor bump, same major | Hardhat Ignition (not used by this project) |
+| `lodash` 4.18.1 | `hardhat`, `@typechain/ethers-v6`, `typechain`, `eth-gas-reporter`, `node-emoji`, `solidity-coverage` | `^4.17.x` | 4.18.1 | Yes | Within range | Build and dev tooling |
+| `ws` 8.23.1 | `ethers@6.17.0` | `8.21.0` (exact) | 8.23.1 | No | Minor bump, same major | `WebSocketProvider` only, not used by the tests |
+| `ws` 8.23.1 | `@ethersproject/providers@5.8.0` (in `eth-gas-reporter`) | `8.18.0` (exact) | 8.23.1 | No | Minor bump, same major | Gas reporter's websocket path only |
 
-### 2.3 Compiler version
+**Assessment**
 
-- `solc` is pinned to exactly `0.8.24` in `package.json`.
-- Verified: `solc` package `0.8.24`, long version `0.8.24+commit.e11b9ed9.Emscripten.clang`, and build-info `solcVersion: 0.8.24` in `artifacts/build-info`.
-- `npm audit fix` once suggested downgrading to `solc@0.5.0`. This was NOT applied. An earlier `npm audit fix` had moved solc to 0.8.39, which was reverted by the exact pin, and the config now throws if the bundled version does not match.
+- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode (44) and parallel mode (44). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
+- **`tmp` 0.2.7 (pre-1.0 jump, outside solc's exact pin).** The 0.2.x API used by `solc`'s SMT helper was checked directly: `tmp.fileSync({ postfix })`, write, read, and `removeCallback()` all work with 0.2.7. Our build does not enable the SMT checker, so that helper is not run during compile. **Risk: low. The advisory fix is itself a change in symlink and path handling, which is the reason for the bump.**
+- **`lodash` 4.18.1 (same major, minor bump).** Parents that declare `^4.17.x` are satisfied. Only `ignition-core` (exact `4.17.21`) is outside its declared range, and that package is not used by this project. **Risk: very low.**
+- **`ws` 8.23.1 (same major, minor bump).** Only the websocket code path uses `ws`. The Hardhat in-process network used by the tests does not open a websocket. **Risk: very low.**
 
-## 3. Build environment note
+**Runtime and build verification**
 
-The Solidity compiler download host was not reachable from the build sandbox. The compiler is taken from the `solc` npm package through a small override in `hardhat.config.js`. The override checks the compiler version. On a normal machine you may remove it and use Hardhat's native compiler download.
+- `npm ls --all` exits 0. Zero required dependencies are unmet or invalid. The only unmet entries are optional peers (`bufferutil`, `utf-8-validate`, `@codechecks/client`), which are normal for `ws` and `mocha`.
+- Overridden packages load at runtime: `require("tmp")`, `require("solc")`, and `require("ethers")` all succeed (checked).
+- Clean compile with the pinned solc 0.8.24 succeeds.
 
-## 4. Known limitations (for the pitch and the README)
+**What the overrides do not do**
 
-1. **Single admin key.** One admin controls issuer approval. If it is lost or compromised, the registry cannot add or remove issuers. Mitigation for production: multi-sig or a role-based admin.
-2. **No admin transfer.** The admin is fixed at deployment (D5).
-3. **No issuer revocation of issuers.** Removing an issuer does not revoke its certificates. This is intended (D1), but a real institution may want a "revoke all" process.
-4. **Hash proves the file, not the person.** A valid hash shows the file was registered and not changed. It does not prove the holder is the student named in the file.
-5. **Issuer identity is an address.** The contract does not know which university an address belongs to. The admin is trusted to approve the right address.
-6. **Public data.** Anyone can read the hashes, issuer addresses, and timestamps. This is why no personal data is stored on-chain.
-7. **No upgradeability.** A bug after deployment needs a new contract and a migration.
-8. **Event history depends on the RPC.** Public RPC providers can limit log ranges; the frontend must page through them.
+- They do not change the Solidity compiler. `solc` remains exactly `0.8.24`.
+- They do not add any runtime dependency to the contract. `npm audit --omit=dev` reports 0.
 
-## 5. Secrets handling
+### 2.4 Remaining advisories (all development-only)
 
-- `DEPLOYER_PRIVATE_KEY`, `SEPOLIA_RPC_URL` (with key), and `ETHERSCAN_API_KEY` live only in a local `.env`.
-- `.gitignore` excludes `.env` and `.env.*`, and keeps `.env.example`.
+| Package | Severity | Installed | Why it is not fixed | Fix needed |
+|---|---|---|---|---|
+| `@nomicfoundation/hardhat-toolbox` | Moderate | 5.0.0 | Inherits `solidity-coverage` / `web3-utils` advisories | toolbox 7 (Hardhat 3), **major** |
+| `solidity-coverage` | Moderate | 0.8.17 | Inherits `bn.js`, `ethjs-unit`, `number-to-bn`, `web3-utils` | 0.8.0 (**major** per npm) |
+| `bn.js`, `ethjs-unit`, `number-to-bn`, `web3-utils` | Moderate | transitive | Via `solidity-coverage` | Follows solidity-coverage |
+| `glob` | Moderate | 10.5.0 (mocha 11) | Patched only in glob 13 | glob 13, **major** |
+| `minimatch` | Moderate | 9.0.9 (mocha 11) | Patched only in minimatch 11, **major** | minimatch 11, **major** |
+| `mocha` | Moderate | 11.8.0 | Inherits glob, minimatch, diff | mocha 12 (**major**) |
+| `diff` | Low | 7.0.0 (mocha 11) | Patched in 8.0.3+ | diff 8, **major** |
+| 29 others | Low | various | `@ethersproject/*` (v5, gas reporter only), `secp256k1`, `ethereumjs-util`, `eth-gas-reporter`, `hardhat` (Hardhat 3 fix), `cookie`, `elliptic`, `@sentry/node` | Mostly Hardhat 3 or toolbox 7; some have no patch within the current major |
+
+**Decision:** do not force major upgrades to clear moderate or low advisories. Accept them as development-only, with the reasons above. Revisit with the Hardhat 3 decision (section 2.5).
+
+### 2.5 Hardhat 2 versus Hardhat 3
+
+- **Hardhat 2.30 (current).** Works with the offline compiler override. 44 tests and 100% coverage. Remaining advisories are dev-only.
+- **Hardhat 3 (not adopted).** Would clear the remaining moderate items (expected, not tested). Requires an ESM configuration, a new test setup, and a new compiler integration. The offline solc override would need rewriting.
+- **Recommendation:** stay on Hardhat 2 for Phase 4 deployment. Consider Hardhat 3 after deployment, in a separate branch, only if the team wants the audit to be clean or needs its features.
+
+### 2.6 Compiler version
+
+- `solc` is pinned to exactly `0.8.24` in `contracts/package.json`.
+- Verified in `artifacts/build-info`: `solcVersion: 0.8.24`.
+- The config asserts the bundled compiler version at build time and throws if it is different.
+- `npm audit fix` once suggested `solc@0.5.0`. Rejected. An earlier `npm audit fix` moved solc to 0.8.39. The exact pin reverted that.
+
+---
+
+## 3. Limitations and what SHA-256 does and does not prove
+
+### 3.1 What is stored where
+
+| On-chain (public, permanent) | Off-chain (not on-chain) |
+|---|---|
+| SHA-256 of the certificate file, as `bytes32` | The certificate file itself (PDF or image), kept by the holder or by the institution |
+| Address of the original issuer | Student name, ID, email, and any other personal data |
+| Issue time and revocation time (block timestamps) | Frontend state, search indexes, cached event lists |
+| Revocation flag | Issuer and admin contact details |
+| Issuer approval list (addresses only) | Institution names and any mapping of addresses to institutions |
+
+### 3.2 What a valid hash proves
+
+- The exact bytes of the file were registered on the chain, by the address that registered them, at the recorded time.
+- If the file is later changed by even one byte, its hash changes and the new file will not match (verified by the "one-byte change" test).
+- If the issuer later revoked it, the revocation is permanent and recorded.
+
+### 3.3 What a valid hash does NOT prove
+
+- **It does not prove the holder's identity.** The hash proves a file, not the person holding it. A holder who obtained a valid file can present it.
+- **It does not prove the file's content is true.** An approved issuer can register a hash of anything (SR-01, SR-02).
+- **It does not prove the issuer is still approved.** `Valid` survives issuer removal (D1). The verifier must check `isIssuer` separately.
+- **It does not prove the issuer is a legitimate institution.** The contract stores addresses. The admin is trusted to approve the right address.
+- **It does not prove the file was issued to the person who shows it.** There is no link between the hash and a holder's address.
+- **It does not hide the file's existence.** A public hash tells anyone who has the exact file that it is registered (SR-04).
+
+### 3.4 Limitations of public blockchain data
+
+- Everything on-chain is public and permanent. A revoked certificate stays in the history forever.
+- Hashes, issuer addresses, and timestamps can be read by anyone with an RPC endpoint.
+- Once a hash is on-chain, it cannot be deleted. Mistakes can only be corrected by revoking and re-issuing (new file, new hash).
+- Event logs are the history source. Public RPC providers can limit the block range of a single log query, so the frontend must page through them.
+
+### 3.5 Known contract limitations
+
+1. **Single admin key (SR-05, SR-06).** One admin controls issuer approval. Loss or compromise of the admin key means no issuer can be added or removed. Mitigation for production: multi-signature admin, or a role-based admin. Not in v1.
+2. **No admin transfer, no pause, no upgrade (SR-06, D5).** A bug after deployment needs a new contract and migration.
+3. **Removal does not revoke certificates (D1).** A removed issuer keeps the ability to revoke its own certificates, and the admin cannot revoke them. Revocation is one-way (D4).
+4. **First registration wins (SR-01).** The first approved address to register a hash owns it.
+5. **Frontend trust.** Hashing happens in the browser. A compromised browser can show a wrong hash. The verifier should compare the hash against the chain directly, not trust the page's text.
+
+---
+
+## 4. Secrets handling
+
+- `DEPLOYER_PRIVATE_KEY`, `SEPOLIA_RPC_URL` (which may include an API key), and `ETHERSCAN_API_KEY` belong only in a local `.env` file.
+- `.gitignore` excludes `.env` and `.env.*` and keeps `.env.example`.
 - The `.env.example` files contain empty values only.
-- No private key was created, printed, or stored in this phase.
+- No private key, seed phrase, or API key has been created, printed, or committed.
+- `NEXT_PUBLIC_*` variables are sent to every browser. They must never hold a secret.
 
-## 6. Open items before deployment (Phase 4)
+---
 
-- [ ] Repeat Slither after any contract change
-- [ ] Decide on the dev toolchain upgrade (Hardhat 3) or accept the dev-only advisories with this written reason
-- [ ] Confirm the deployer and admin wallets are test-only
+## 5. Deployment prerequisites (Phase 4)
+
+These are required before any Sepolia deployment. Phase 4 has not started.
+
+| # | Prerequisite | Owner | Status |
+|---|---|---|---|
+| P1 | Commit `d31d49e` and the Phase 3 docs are reviewed and approved | Team lead | Pending |
+| P2 | Separate test wallets: one admin, at least one issuer. Admin must not be an issuer in the deployment. | Admin owner | Pending |
+| P3 | Test-only wallets funded with Sepolia test ETH. No real funds. | Admin owner | Pending |
+| P4 | `contracts/.env` created locally, never committed, with `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Admin owner | Pending |
+| P5 | Deployment script written and reviewed (`contracts/scripts/deploy.js`) | Contract pair | Not started |
+| P6 | Post-deploy checks: `admin()` equals the deployer; `isIssuer` is false for the admin until the admin is approved; test issue, verify, revoke on Sepolia | Testing lead | Not started |
+| P7 | Etherscan verification with the exact compiler `0.8.24` and optimizer settings from `hardhat.config.js` | Testing lead | Not started |
+| P8 | Team decision on SR-01 (first registration wins) for the production scope | Team | Pending |
+| P9 | Team decision on the dev toolchain (Hardhat 2 kept, or Hardhat 3 later) | Team lead | Pending |
+| P10 | Frontend must show issuer address and `isIssuer` on every result (SR-02) | Frontend pair | Phase 5 |
+
+Phase 4 is blocked until the team approves Phase 3 and authorizes Sepolia work separately.
+
+---
+
+## 6. Remaining risks (summary)
+
+| Risk | Severity | Owner | Status |
+|---|---|---|---|
+| Issuer squatting: first registration wins (SR-01) | Medium | Team decision | Open, demo-acceptable |
+| Valid does not imply current approval or truth (SR-02) | Medium | Frontend | Open until Phase 5 UI |
+| Irreversible revocation by removed or compromised issuer (SR-03) | Medium | Operational | Accepted by D1/D4 |
+| Public hashes allow guessing for predictable files (SR-04) | Low to Medium | Process | Documented |
+| Single admin key; admin-as-issuer blast radius (SR-05) | Low | Deployment | Prerequisite P2 |
+| No admin transfer, pause, or upgrade (SR-06) | Low | Design | Accepted (D5) |
+| Frontend hash algorithm or byte handling errors (SR-07) | Low | Frontend | Phase 5 tests |
+| Storage spam by approved issuers (SR-08) | Low | Operational | Accepted |
+| Dev-only moderate and low advisories (section 2.4) | Moderate and Low | Dev tooling | Accepted, revisit with Hardhat 3 decision |
+| Forced major versions of `serialize-javascript` and `tmp` through overrides (section 2.3) | Low | Dev tooling | Accepted, re-evaluate on upstream updates |
+
+No Critical or High finding is open in the contract. No Critical or High finding is open in production dependencies.

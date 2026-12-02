@@ -35,7 +35,7 @@ The certificate file never leaves the browser. Only its 32-byte hash goes on-cha
 | Libraries | OpenZeppelin is not needed for core logic. Used only if a standard helper is clearly simpler. Decided in Phase 2. |
 | Reentrancy | No external calls, so no guard. Documented in SECURITY.md. |
 | Upgradeability | None. Immutable deployment. Stated as a limitation. |
-| Solidity | `^0.8.24`, pinned in Hardhat config after version check |
+| Solidity | Pragma `^0.8.24`; compiled with `solc` exactly `0.8.24` (`hardhat.config.js` + pinned `package.json`) |
 
 ### Contract interaction
 
@@ -166,7 +166,9 @@ Anything prefixed `NEXT_PUBLIC_` ends up in the browser bundle. It must never ho
 
 | Area | Choice | Note |
 |---|---|---|
-| Contract framework | Hardhat | Master prompt names Hardhat. Latest stable version and plugin compatibility are checked before install. Slither works with Hardhat projects. |
+| Contract framework | Hardhat 2.30.0 with toolbox 5.0.0 | Chosen in Phase 2 after checking the Hardhat 3 migration cost. Hardhat 3 is not adopted (SECURITY.md section 2.5). Slither works with Hardhat projects. |
+| Solidity compiler | `solc` 0.8.24, pinned exactly | Offline compile through the `solc` npm package (see SECURITY.md section 2.6) |
+| Dependency overrides | lodash, serialize-javascript, tmp, ws (scoped to ethers) | Compatibility assessed in SECURITY.md section 2.3 |
 | Test library | Chai (via Hardhat toolbox) | Named in the prompt |
 | Coverage | `solidity-coverage` | Real numbers only |
 | Static analysis | Slither | Installed in Phase 2 security step |
@@ -187,6 +189,10 @@ Anything prefixed `NEXT_PUBLIC_` ends up in the browser bundle. It must never ho
 | R8 | GitHub commit history must show all 6 members | High (submission rule) | Each member commits from their own GitHub account; confirm usernames before starting |
 | R9 | Slither warnings not explained | Medium (rubric) | Each finding gets a written decision |
 | R10 | Frontend-only status displayed as truth | High | Status always comes from `verify()`; tested |
+| R11 | Issuer squatting: first registration wins (SECURITY.md SR-01) | Medium | Team decision before production; UI shows issuer address |
+| R12 | `Valid` mistaken for "authentic" or "current issuer" (SR-02) | Medium | UI wording rules in SPEC.md section 9A; show `isIssuer` separately |
+| R13 | Irreversible revocation by removed or compromised issuer (SR-03) | Medium | Protect issuer keys; accepted per D1 and D4 |
+| R14 | Admin key is also an issuer key (SR-05) | Low | Deployment prerequisite P2 in SECURITY.md section 5 |
 
 ## 8. Out of scope (v1)
 

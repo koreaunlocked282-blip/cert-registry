@@ -1,55 +1,218 @@
 # Verifiable Credentials Registry
 
-A narrow, demonstrable blockchain product: institutions issue certificates by storing only a cryptographic hash on-chain, and anyone can verify that a document is authentic, unaltered, and not revoked.
+A blockchain registry for certificates. An authorized institution registers a certificate's SHA-256 fingerprint on Ethereum. Anyone can later check, without a wallet, whether a file matches a registered fingerprint and whether it has been revoked.
 
-## Why blockchain?
+> Status: smart contract and tests are complete and committed locally (Phase 2 and 3). Sepolia deployment, frontend, and deployment on Vercel are not started. See [Status](#status).
 
-Several independent parties (the issuing institution, the student, and any employer or verifier) must agree on whether a certificate is genuine, and none of them should have to trust a single database owner. A tamper-evident, publicly readable registry of hashes and issuer permissions solves this. Large files and personal data stay off-chain.
+## Problem
 
-## Scope
+Checking a certificate today usually means calling the issuing university, which is slow, depends on one database, and may not be answered. Employers cannot easily tell whether a PDF has been changed.
 
-In scope:
-- Admin adds and removes approved issuers.
-- An issuer registers the SHA-256 hash of a certificate.
-- An issuer revokes a certificate it issued.
-- Anyone verifies a certificate by hash: valid, revoked, or not found.
+## Solution
 
-Out of scope (for this version): full university administration, student profiles, payments, and PDF storage on-chain.
+- The institution's browser computes the SHA-256 hash of the exact certificate file bytes.
+- Only that 32-byte hash, the issuer's address, and timestamps go on-chain.
+- The certificate file never leaves the browser or the holder's device.
+- A verifier hashes the file they received and asks the contract whether that hash is registered and whether it is revoked.
+
+## Objectives
+
+1. Let an admin approve and remove issuers.
+2. Let approved issuers register certificate hashes.
+3. Let an issuer revoke certificates it issued.
+4. Let anyone verify a certificate by hash, without connecting a wallet.
+5. Show issuance and revocation history from contract events.
+
+## Features (scope for this version)
+
+| Feature | Status |
+|---|---|
+| Admin approves and removes issuers | Implemented and tested (contract) |
+| Issuer registers a certificate hash | Implemented and tested (contract) |
+| Original issuer revokes a certificate | Implemented and tested (contract) |
+| Public verification by hash (`Valid`, `Revoked`, `NotFound`) | Implemented and tested (contract). Frontend not started. |
+| Removed issuers keep their certificates and can still revoke them | Implemented and tested (contract, decision D1) |
+| Browser-side SHA-256 of the file | Not started (Phase 5) |
+| Admin, issuer, and verifier web interfaces | Not started (Phases 5 to 7) |
+| Event history view | Not started (Phase 6) |
+
+Out of scope for this version: student accounts, payments, tokens or NFTs, on-chain file storage, personal data on-chain, admin transfer, upgradeable contracts. IPFS and QR codes are optional future work.
+
+## What is stored where
+
+| On-chain (public, permanent) | Off-chain |
+|---|---|
+| SHA-256 hash of the certificate file | The certificate file itself |
+| Original issuer address | Student name, ID, email, and other personal data |
+| Issue and revocation times (block timestamps) | Frontend state and search indexes |
+| Revocation flag | Institution contact details |
+| Issuer approval list (addresses only) | |
+
+## What a valid hash proves, and what it does not
+
+A valid hash proves that **these exact bytes** were registered on-chain, by **this address**, at **this block time**, and that the registration has not been revoked.
+
+It does **not** prove:
+
+- that the person showing the file is the person named in it;
+- that the content of the file is true;
+- that the issuer is still approved (a removed issuer's certificates stay `Valid`);
+- that the issuer address belongs to a particular institution.
+
+Full details and the list of limitations are in [`docs/SECURITY.md`](docs/SECURITY.md) section 3.
+
+## Smart contract
+
+`contracts/contracts/CertificateRegistry.sol` implements `ICertificateRegistry`.
+
+| Function | Caller | Purpose |
+|---|---|---|
+| `addIssuer(address)` | admin | Approve an issuer |
+| `removeIssuer(address)` | admin | Remove an issuer's approval (does not change existing certificates) |
+| `issue(bytes32)` | approved issuer | Register a certificate hash |
+| `revoke(bytes32)` | original issuer | Revoke a certificate (one-way) |
+| `verify(bytes32)` | anyone (view) | Returns status, issuer, issue time, revocation time |
+| `isIssuer(address)` | anyone (view) | Whether an address is currently approved |
+| `admin()` | anyone (view) | The admin address |
+
+Status values: `NotFound`, `Valid`, `Revoked`. An unknown hash returns `NotFound` and does not revert.
+
+Events: `IssuerAdded`, `IssuerRemoved`, `CertificateIssued`, `CertificateRevoked`.
+
+The full specification, including the design decisions D1 to D12, is in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Repository layout
 
 ```
-contracts/   Solidity contracts, Hardhat tests, deploy scripts
-frontend/    Next.js + wagmi/viem UI (Issue, Verify, Revoke, Dashboard)
-docs/        Specification, architecture diagram, pitch material
+contracts/   Solidity contract, Hardhat tests, configuration
+frontend/    Web application (not started; only .env.example exists)
+docs/        Specification, architecture, security review, project status
 ```
 
-## Stack
+## Technology
 
-- Smart contracts: Solidity, Hardhat or Foundry, deployed to Sepolia testnet
-- Frontend: React / Next.js, wagmi + viem, WalletConnect
-- Off-chain storage: IPFS for certificate files (optional, hash is the source of truth)
-- Hosting: Vercel or Netlify
+| Area | Choice |
+|---|---|
+| Contract language | Solidity, compiler `0.8.24` (pinned exactly) |
+| Contract tooling | Hardhat 2.30.0, toolbox 5.0.0, Chai (through toolbox), solidity-coverage 0.8.17 |
+| Static analysis | Slither 0.11.6 |
+| Network | Ethereum Sepolia testnet (planned, Phase 4) |
+| Frontend (planned) | Next.js, TypeScript, Tailwind CSS, wagmi, viem, RainbowKit, Lucide React, Framer Motion |
+| Hosting (planned) | Vercel |
 
-## Status
+## Setup
 
-- [x] Scope and specification (see `docs/SPEC.md`)
-- [x] Contract interface draft
-- [ ] Contract implementation and tests
-- [ ] Testnet deployment
-- [ ] Frontend
-- [ ] Live demo link
-- [ ] Pitch deck
+Requirements: Node.js 22 and npm. Python 3 with `pip` is needed only for Slither.
 
-## Team
+```bash
+cd contracts
+npm install
+```
+
+Environment variables are not needed to compile or test. Copy `contracts/.env.example` to `contracts/.env` only when deploying (Phase 4). Never commit `.env`.
+
+## Commands
+
+Run inside `contracts/`:
+
+```bash
+npm run clean        # remove build output
+npm run compile      # compile with solc 0.8.24
+npm test             # run the Hardhat test suite (44 tests)
+npm run coverage     # solidity-coverage report
+npm run slither      # Slither static analysis (run after a clean compile)
+```
+
+Parallel test mode: `npx hardhat test --parallel`.
+
+## Verification results
+
+Recorded in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md). In short, at the Phase 2 commit:
+
+- 44 tests pass in serial and parallel mode.
+- Coverage: 100% statements, branches, functions, and lines for `CertificateRegistry.sol`.
+- Slither: 0 results across 102 detectors.
+- `npm audit --omit=dev`: 0 vulnerabilities. Full `npm audit`: 0 critical, 0 high, with development-only moderate and low items remaining.
+
+## Deployment (Phase 4, not yet run)
+
+Sepolia deployment has not been performed. The prerequisites are listed in [`docs/SECURITY.md`](docs/SECURITY.md) section 5. Summary:
+
+1. Separate admin and issuer wallets, both test-only.
+2. Sepolia test ETH in the deployer wallet.
+3. Local `.env` with RPC URL, deployer key, and Etherscan key (never committed).
+4. Deployment script and post-deploy checks.
+5. Etherscan verification with compiler `0.8.24`.
+
+## Frontend deployment (Phase 9, not yet run)
+
+The frontend has not been started. It will be hosted on Vercel and will read the deployed contract address from environment variables.
+
+## Demo workflow
+
+1. Admin approves an issuer.
+2. The issuer uploads a certificate PDF. The browser computes the hash, and the issuer registers it.
+3. A verifier uploads the same PDF. The result is `Valid`, with the issuer address and issue time.
+4. The verifier uploads an edited copy. The result is `NotFound`, because the hash differs.
+5. The issuer revokes the certificate. The verifier sees `Revoked`, with the revocation time.
+
+## Security
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) for the contract review findings (SR-01 to SR-13), dependency analysis, compatibility of dependency overrides, and remaining risks.
+
+Key points:
+
+- The admin key is a single point of control. Production use needs a multi-signature or role-based admin.
+- Revocation is permanent. A revoked certificate cannot be reinstated; a corrected certificate needs a new file and a new hash.
+- Registration is first-come for each hash. An approved issuer can register a hash for a file it did not issue. This is a team decision before production (SR-01).
+- Public blockchain data is permanent and readable by anyone.
+
+## Limitations
+
+- No admin transfer, pause, or upgrade path (D5).
+- Removing an issuer does not revoke its certificates, and a removed issuer can still revoke them (D1).
+- Hash equality does not establish the holder's identity or the truth of the content.
+- Development-only dependency advisories remain (moderate and low; see SECURITY.md section 2.4).
+
+## Future improvements
+
+- Multi-signature or role-based admin.
+- Admin override for revocation in cases of issuer compromise.
+- Hardhat 3 migration, to clear the remaining development-only advisories.
+- Holder-controlled binding of a hash to the holder's address.
+- IPFS for optional file hosting, and QR codes for verification links.
+
+## Team contribution
 
 | Role | Member | Ownership |
 |---|---|---|
 | Smart contract (pair A) | TBD | Registry, access control, events |
-| Frontend & Web3 (pair B) | TBD | UI, wallet connection, transaction states |
-| Testing & security | TBD | Tests, coverage, Slither, deployment script |
-| Architecture & docs | TBD | README, diagram, pitch deck |
+| Smart contract (pair A) | TBD | Tests, reviews, deployment script |
+| Frontend and Web3 (pair B) | TBD | UI, wallet connection, transaction states |
+| Frontend and Web3 (pair B) | TBD | Event history, hashing utility, integration |
+| Testing and security | TBD | Test plan, Slither, Sepolia checks |
+| Architecture and docs | TBD | README, diagrams, pitch deck |
 
-## Local setup
+Member names and GitHub usernames are to be filled in by the team. Each member must have commits in the repository.
 
-Instructions will be added once the contracts and frontend are in place.
+## Documentation
+
+- [`docs/SPEC.md`](docs/SPEC.md): specification and design decisions
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): diagrams, frontend plan, environment variables, risks
+- [`docs/SECURITY.md`](docs/SECURITY.md): security review and dependency analysis
+- [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md): progress, decisions, and open items
+
+## Status
+
+- [x] Scope and specification
+- [x] Smart contract with 44 tests, 100% coverage, Slither clean
+- [x] Security review and dependency analysis
+- [ ] Sepolia deployment (Phase 4, awaiting approval)
+- [ ] Etherscan verification
+- [ ] Frontend (Phases 5 to 7)
+- [ ] Live demo link on Vercel
+- [ ] Pitch deck and demo guide
+
+## License
+
+MIT, pending team confirmation. See `contracts/package.json`. A top-level `LICENSE` file is not yet added.
