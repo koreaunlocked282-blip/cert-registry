@@ -42,7 +42,7 @@ No Critical or High finding was found. **No code change is required for Phase 3.
 
 | ID | Severity | Finding | Requires code change? | Decision |
 |---|---|---|---|---|
-| SR-01 | Medium | **First registration wins (issuer squatting).** Any approved issuer can call `issue(hash)` for a file it did not issue. The legitimate issuer's later `issue()` then reverts `AlreadyIssued`, and the certificate is attributed to the wrong issuer. The contract cannot tell which issuer "owns" a file. | No, for v1. A real fix needs a design choice (for example, admin-only registration, or binding the hash to the holder's address). | Accepted for the demo. Decision needed before any production use. The UI must show the issuer address on every result. |
+| SR-01 | Medium | **First registration wins (issuer squatting).** Any approved issuer can call `issue(hash)` for a file it did not issue. The legitimate issuer's later `issue()` then reverts `AlreadyIssued`, and the certificate is attributed to the wrong issuer. The contract cannot tell which issuer "owns" a file. | No, for v1. | **ACCEPTED for v1 by the team (decision D13).** Reasons and scope in `docs/SPEC.md` section 9B. Not a claim that the behaviour is fully secure. Tested by the SR-01 test block. The UI must show the issuer address on every result. Future versions may add holder authorization or another anti-squatting mechanism. |
 | SR-02 | Medium | **`Valid` is narrower than it sounds.** `Valid` means "registered by an address and not revoked". It does not mean the file's content is true, and it does not mean the issuer is still approved (D1 keeps `Valid` after removal). | No. Wording and UI change. | The verifier UI must say "Registered and not revoked", show the issuer address, and show the issuer's current approval (`isIssuer`) separately. Added to `docs/SPEC.md` section 9A. |
 | SR-03 | Medium | **Irreversible revocation by an issuer that is removed or compromised.** A removed issuer keeps power over its own certificates (D1), and revocation is one-way (D4). If its key is compromised, the attacker can revoke every certificate that issuer ever issued. The admin cannot reverse this. | No, for v1. An admin override would be a design change that weakens D3. | Accepted per D1 and D4. Documented. Operational control is the mitigation: protect issuer keys, and do not use an issuer key for other things. |
 | SR-04 | Low to Medium (privacy) | **Public hashes can be guessed.** A hash is public. If an attacker knows the exact file bytes (for example, a template with predictable fields and PDF metadata), they can confirm that a person holds a certificate from a given issuer. SHA-256 is one-way, but it does not hide low-entropy or predictable inputs. | No. Cannot be fixed after registration. | Accepted and documented (section 3). Recommendation: no personal data in the file's visible metadata, and no predictable filenames or timestamps in the issued PDF. |
@@ -54,7 +54,7 @@ No Critical or High finding was found. **No code change is required for Phase 3.
 | SR-10 | Informational | **Front-running.** Only approved issuers can call `issue` or `revoke` successfully (`revoke` is restricted to the original issuer). A mempool observer who is not an approved issuer cannot register or revoke. Hashes are visible in the mempool before inclusion, which is the same information that is public after inclusion (SR-04). | No. | Noted. |
 | SR-11 | Informational | **Timestamp accuracy.** `issuedAt` and `revokedAt` are block timestamps. Block proposers can shift them slightly. They are not used for any access decision. | No. | Noted. Documents should say "registered at (block time)". |
 | SR-12 | Informational | **Admin-as-issuer and the event `by` field.** `IssuerAdded` records `by = admin`. When the admin is also an issuer, the admin's issuance events look the same as any issuer's. | No. | Covered by SR-05's deployment rule. |
-| SR-13 | Informational | **Tests cover the intended behaviour, not the squatting case.** No test asserts the SR-01 behaviour as a documented characteristic. | No code change. Optional: add a characterization test in a later phase. | Noted. |
+| SR-13 | Informational | **The squatting case was not tested in Phase 2.** | No code change. | **Resolved in the SR-01 follow-up:** the "SR-01: first registration wins" test block now asserts the first-registration behaviour, the `AlreadyIssued` revert, the unchanged record, and revocation rights. |
 
 ### 1.3 Access control and state transitions (summary)
 
@@ -134,7 +134,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 **Assessment**
 
-- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode (44) and parallel mode (44). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
+- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode (46) and parallel mode (46). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
 - **`tmp` 0.2.7 (pre-1.0 jump, outside solc's exact pin).** The 0.2.x API used by `solc`'s SMT helper was checked directly: `tmp.fileSync({ postfix })`, write, read, and `removeCallback()` all work with 0.2.7. Our build does not enable the SMT checker, so that helper is not run during compile. **Risk: low. The advisory fix is itself a change in symlink and path handling, which is the reason for the bump.**
 - **`lodash` 4.18.1 (same major, minor bump).** Parents that declare `^4.17.x` are satisfied. Only `ignition-core` (exact `4.17.21`) is outside its declared range, and that package is not used by this project. **Risk: very low.**
 - **`ws` 8.23.1 (same major, minor bump).** Only the websocket code path uses `ws`. The Hardhat in-process network used by the tests does not open a websocket. **Risk: very low.**
@@ -167,7 +167,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 ### 2.5 Hardhat 2 versus Hardhat 3
 
-- **Hardhat 2.30 (current).** Works with the offline compiler override. 44 tests and 100% coverage. Remaining advisories are dev-only.
+- **Hardhat 2.30 (current).** Works with the offline compiler override. 46 tests and 100% coverage. Remaining advisories are dev-only.
 - **Hardhat 3 (not adopted).** Would clear the remaining moderate items (expected, not tested). Requires an ESM configuration, a new test setup, and a new compiler integration. The offline solc override would need rewriting.
 - **Recommendation:** stay on Hardhat 2 for Phase 4 deployment. Consider Hardhat 3 after deployment, in a separate branch, only if the team wants the audit to be clean or needs its features.
 
@@ -219,7 +219,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 1. **Single admin key (SR-05, SR-06).** One admin controls issuer approval. Loss or compromise of the admin key means no issuer can be added or removed. Mitigation for production: multi-signature admin, or a role-based admin. Not in v1.
 2. **No admin transfer, no pause, no upgrade (SR-06, D5).** A bug after deployment needs a new contract and migration.
 3. **Removal does not revoke certificates (D1).** A removed issuer keeps the ability to revoke its own certificates, and the admin cannot revoke them. Revocation is one-way (D4).
-4. **First registration wins (SR-01).** The first approved address to register a hash owns it.
+4. **First registration wins (SR-01, decision D13).** The first approved address to register a hash owns its record. Accepted for v1. Not fully secure: an approved issuer can register a file it did not issue. Future versions may add holder authorization or another anti-squatting mechanism. Tested in the SR-01 test block.
 5. **Frontend trust.** Hashing happens in the browser. A compromised browser can show a wrong hash. The verifier should compare the hash against the chain directly, not trust the page's text.
 
 ---
@@ -247,7 +247,7 @@ These are required before any Sepolia deployment. Phase 4 has not started.
 | P5 | Deployment script written and reviewed (`contracts/scripts/deploy.js`) | Contract pair | Not started |
 | P6 | Post-deploy checks: `admin()` equals the deployer; `isIssuer` is false for the admin until the admin is approved; test issue, verify, revoke on Sepolia | Testing lead | Not started |
 | P7 | Etherscan verification with the exact compiler `0.8.24` and optimizer settings from `hardhat.config.js` | Testing lead | Not started |
-| P8 | Team decision on SR-01 (first registration wins) for the production scope | Team | Pending |
+| P8 | SR-01 (first registration wins) accepted for v1 (D13). Re-review required before any production scope. | Team | **Done for v1** |
 | P9 | Team decision on the dev toolchain (Hardhat 2 kept, or Hardhat 3 later) | Team lead | Pending |
 | P10 | Frontend must show issuer address and `isIssuer` on every result (SR-02) | Frontend pair | Phase 5 |
 
@@ -259,7 +259,7 @@ Phase 4 is blocked until the team approves Phase 3 and authorizes Sepolia work s
 
 | Risk | Severity | Owner | Status |
 |---|---|---|---|
-| Issuer squatting: first registration wins (SR-01) | Medium | Team decision | Open, demo-acceptable |
+| Issuer squatting: first registration wins (SR-01) | Medium | Team | **Accepted for v1 (D13).** Not fully secure; future anti-squatting option noted. Tested. |
 | Valid does not imply current approval or truth (SR-02) | Medium | Frontend | Open until Phase 5 UI |
 | Irreversible revocation by removed or compromised issuer (SR-03) | Medium | Operational | Accepted by D1/D4 |
 | Public hashes allow guessing for predictable files (SR-04) | Low to Medium | Process | Documented |

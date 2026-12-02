@@ -41,8 +41,8 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 |---|---|---|
 | Clean compile | `npx hardhat clean && npx hardhat compile` | Compiled successfully (see final report) |
 | Compiler | build-info | `solcVersion: 0.8.24` |
-| Serial tests | `npx hardhat test` | 44 passing, 0 failing |
-| Parallel tests | `npx hardhat test --parallel` | 44 passing, 0 failing |
+| Serial tests | `npx hardhat test` | 46 passing, 0 failing |
+| Parallel tests | `npx hardhat test --parallel` | 46 passing, 0 failing |
 | Coverage | `npx hardhat coverage` | 100% statements, branches, functions, lines (`CertificateRegistry.sol`) |
 | Slither | `npm run slither` | 0 results, 102 detectors |
 | Production audit | `npm audit --omit=dev` | 0 vulnerabilities |
@@ -63,7 +63,7 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 - [x] Hardhat 2.30.0 project in `contracts/`, toolbox 5.0.0, solidity-coverage 0.8.17
 - [x] `solc` pinned exactly to 0.8.24
 - [x] Contract and interface implemented; events, errors, decisions D1 to D12
-- [x] 44 tests covering all required cases
+- [x] 46 tests covering all required cases (44 from Phase 2 plus 2 for SR-01)
 - [x] Coverage 100%, Slither 0 results
 - [x] Dependency review: 0 high, 0 critical
 - [x] Independent contract review (Phase 3)
@@ -86,7 +86,8 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 | D10 | Zero hash rejected in `issue`; zero is NotFound in `revoke`/`verify` | 2 |
 | D11 | Admin and issuer roles independent; admin is not an issuer by default | 2 |
 | D12 | Duplicate approval and removal of unapproved address revert | 2 |
-| Phase 3 | No contract code change. SR-01 to SR-13 documented. | 3 |
+| D13 | First registration wins (SR-01). Accepted for v1 by the team. Not fully secure. Tested. | 3 (accepted) |
+| Phase 3 | No contract code change to registration logic. SR-01 to SR-13 documented. | 3 |
 | Phase 3 | Hardhat 2 kept. Hardhat 3 deferred. | 3 |
 | Phase 3 | Dev-only advisories accepted; no major forced upgrades | 3 |
 
@@ -133,7 +134,7 @@ See `docs/SECURITY.md` section 5 (P1 to P10). Summary:
 |---|---|---|
 | Phase 3 approval | Team lead | Required before Phase 4 |
 | Phase 4 authorization (Sepolia) | Team lead | Separate approval required |
-| Decision on SR-01 (first registration wins) | Team | Needed before production use |
+| Re-review of SR-01 (D13) before any production scope | Team | Accepted for v1 only |
 | Decision on dev toolchain (Hardhat 2 kept or Hardhat 3 later) | Team lead | Optional now, needed for a clean audit |
 | Push approval for `dev/phase-2-contract` | Team lead | Push not done |
 | GitHub account or org and repo name | Team | Required before creating the repository |

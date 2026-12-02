@@ -401,6 +401,55 @@ describe("CertificateRegistry", function () {
   });
 
   // ---------------------------------------------------------------------
+  describe("SR-01: first registration wins (accepted v1 limitation)", function () {
+    // Documents the accepted v1 behaviour. Not a claim that it is secure.
+    // Any approved issuer can register a hash first; the record then belongs to it.
+    // See docs/SECURITY.md SR-01 and docs/SPEC.md section 9B.
+
+    it("records the first approved issuer, rejects the second with AlreadyIssued, and keeps the original issuer", async function () {
+      const { registry, admin, issuerA, issuerB } = await loadFixture(approvedFixture);
+      // approvedFixture already approves issuerA and issuerB.
+      expect(await registry.isIssuer(issuerA.address)).to.equal(true);
+      expect(await registry.isIssuer(issuerB.address)).to.equal(true);
+
+      const firstTx = await registry.connect(issuerA).issue(HASH_A);
+      const firstBlock = await ethers.provider.getBlock((await firstTx.wait()).blockNumber);
+
+      // Issuer B, also approved, tries to register the same hash.
+      await expect(registry.connect(issuerB).issue(HASH_A))
+        .to.be.revertedWithCustomError(registry, "AlreadyIssued")
+        .withArgs(HASH_A);
+
+      // The recorded issuer and time are still issuer A's, unchanged by the failed attempt.
+      const [status, issuer, issuedAt, revokedAt] = await registry.verify(HASH_A);
+      expect(status).to.equal(Status.Valid);
+      expect(issuer).to.equal(issuerA.address);
+      expect(issuedAt).to.equal(BigInt(firstBlock.timestamp));
+      expect(revokedAt).to.equal(0n);
+
+      // Issuer B does not gain revocation power over A's certificate.
+      await expect(registry.connect(issuerB).revoke(HASH_A))
+        .to.be.revertedWithCustomError(registry, "NotOriginalIssuer");
+
+      // Issuer A remains the only party that can revoke it.
+      await expect(registry.connect(issuerA).revoke(HASH_A)).to.emit(registry, "CertificateRevoked");
+      expect((await registry.verify(HASH_A))[0]).to.equal(Status.Revoked);
+    });
+
+    it("the same behaviour holds if the second issuer is registered after the first has already issued", async function () {
+      const { registry, admin, issuerA, outsider } = await loadFixture(deployFixture);
+      await registry.connect(admin).addIssuer(issuerA.address);
+      await registry.connect(issuerA).issue(HASH_B);
+
+      // A later approval of another issuer does not change the earlier record.
+      await registry.connect(admin).addIssuer(outsider.address);
+      await expect(registry.connect(outsider).issue(HASH_B))
+        .to.be.revertedWithCustomError(registry, "AlreadyIssued");
+      expect((await registry.verify(HASH_B))[1]).to.equal(issuerA.address);
+    });
+  });
+
+  // ---------------------------------------------------------------------
   describe("Full lifecycle (demo flow)", function () {
     it("admin approves, issuer registers, verifier checks, edit fails, issuer revokes", async function () {
       const { registry, admin, issuerA, verifier } = await loadFixture(deployFixture);

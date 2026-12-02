@@ -118,7 +118,7 @@ Run inside `contracts/`:
 ```bash
 npm run clean        # remove build output
 npm run compile      # compile with solc 0.8.24
-npm test             # run the Hardhat test suite (44 tests)
+npm test             # run the Hardhat test suite (46 tests)
 npm run coverage     # solidity-coverage report
 npm run slither      # Slither static analysis (run after a clean compile)
 ```
@@ -129,7 +129,7 @@ Parallel test mode: `npx hardhat test --parallel`.
 
 Recorded in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md). In short, at the Phase 2 commit:
 
-- 44 tests pass in serial and parallel mode.
+- 46 tests pass in serial and parallel mode.
 - Coverage: 100% statements, branches, functions, and lines for `CertificateRegistry.sol`.
 - Slither: 0 results across 102 detectors.
 - `npm audit --omit=dev`: 0 vulnerabilities. Full `npm audit`: 0 critical, 0 high, with development-only moderate and low items remaining.
@@ -164,13 +164,14 @@ Key points:
 
 - The admin key is a single point of control. Production use needs a multi-signature or role-based admin.
 - Revocation is permanent. A revoked certificate cannot be reinstated; a corrected certificate needs a new file and a new hash.
-- Registration is first-come for each hash. An approved issuer can register a hash for a file it did not issue. This is a team decision before production (SR-01).
+- Registration is first-come for each hash (SR-01, decision D13). An approved issuer that registers a hash first owns that record, and a later attempt by another issuer fails with `AlreadyIssued`. The team accepted this for v1 because the system is built on approved institutional issuers. It is an accepted limitation, not a claim of full security. Verifiers should always read the issuer address shown on the result. A future version may add holder authorization or another anti-squatting mechanism. Details: [`docs/SPEC.md`](docs/SPEC.md) section 9B.
 - Public blockchain data is permanent and readable by anyone.
 
 ## Limitations
 
 - No admin transfer, pause, or upgrade path (D5).
 - Removing an issuer does not revoke its certificates, and a removed issuer can still revoke them (D1).
+- First registration wins: an approved issuer can claim a hash first (SR-01, D13, accepted for v1).
 - Hash equality does not establish the holder's identity or the truth of the content.
 - Development-only dependency advisories remain (moderate and low; see SECURITY.md section 2.4).
 
@@ -205,7 +206,7 @@ Member names and GitHub usernames are to be filled in by the team. Each member m
 ## Status
 
 - [x] Scope and specification
-- [x] Smart contract with 44 tests, 100% coverage, Slither clean
+- [x] Smart contract with 46 tests, 100% coverage, Slither clean
 - [x] Security review and dependency analysis
 - [ ] Sepolia deployment (Phase 4, awaiting approval)
 - [ ] Etherscan verification

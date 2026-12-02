@@ -66,6 +66,7 @@ Status { NotFound = 0, Valid = 1, Revoked = 2 }
 - **D10. Zero hash is rejected** in `issue` (`InvalidHash`). `revoke(0x0)` and `verify(0x0)` return/revert as unknown hash (NotFound), because it is never registered.
 - **D11. Admin and issuer roles are independent.** The admin can be approved as an issuer. Removing the admin from the issuer list does not remove admin rights. Admin is not an issuer by default, so `issue()` from the admin reverts with `NotIssuer` unless the admin was approved.
 - **D12. Duplicate approval and removal of an unapproved address revert** (`IssuerAlreadyApproved`, `IssuerNotApproved`), so the event log always reflects real state changes.
+- **D13. First registration wins (accepted v1 limitation, SR-01).** The first approved issuer to register a hash owns its record. Later attempts by any issuer revert `AlreadyIssued`. Accepted by the team for v1. Not a claim that the behaviour is fully secure. See section 9B.
 
 ## 5. Events
 
@@ -135,6 +136,30 @@ Additional rules for every result screen:
 2. Show that the check uses the exact file bytes. Filenames and extracted text are not part of the hash.
 3. Show that the contract does not prove the holder's identity or the content's truth (see SECURITY.md section 3.3).
 4. Never display personal data from the file on the result screen unless the holder has chosen to show it.
+
+## 9B. First registration wins (SR-01): accepted v1 limitation
+
+**Decision (team, v1):** accept first-registration-wins.
+
+**Behaviour.** Any approved issuer can call `issue(hash)`. The first successful call records that issuer as the owner of the hash. A later call with the same hash, from any issuer, reverts `AlreadyIssued` and changes nothing. Only the recorded issuer can revoke (D3).
+
+**Why accepted for v1.**
+- The system is built around approved institutional issuers. Each issuer is trusted to register only certificates it legitimately issues.
+- Admin-only registration would centralize the process further than the design needs.
+- Holder authorization or signatures would add implementation scope that does not fit the timeline.
+
+**What this means in practice.**
+- A malicious or careless approved issuer can register a file it did not issue. If it does so first, the legitimate issuer's registration fails with `AlreadyIssued`, and the record names the wrong issuer.
+- The issuer address on the result screen is the only evidence of who registered the hash. Verifiers must read it.
+- This is an accepted limitation. It is NOT a claim that the behaviour is fully secure.
+
+**Tested.** `contracts/test/CertificateRegistry.test.js`, describe block "SR-01: first registration wins": issuer A and issuer B are both approved; A registers first; B's attempt reverts `AlreadyIssued`; the recorded issuer and timestamp remain A's; B cannot revoke; A can revoke.
+
+**Future version.** A later version may consider one or more of:
+- holder authorization or signatures binding a hash to the holder's address;
+- an admin-controlled or multi-party approval step before a hash is final;
+- an explicit claim-and-dispute process with a time window.
+None is implemented in v1.
 
 ## 10. Milestones
 
