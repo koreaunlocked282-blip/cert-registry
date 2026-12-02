@@ -20,6 +20,10 @@ export function VerifyPanel() {
 
   async function onFile(file: File | undefined) {
     if (!file) return;
+    if (file.size === 0) {
+      setHashError("This file is empty (0 bytes). Choose the certificate file you received.");
+      return;
+    }
     setHashing(true);
     setHashError(null);
     setManualError(null);
@@ -30,7 +34,7 @@ export function VerifyPanel() {
       await verify(info.fingerprint);
     } catch {
       setLocalInfo(null);
-      setHashError("This file could not be read in your browser. Try again with the original PDF.");
+      setHashError("This file could not be read in your browser. Try again with the original file.");
     } finally {
       setHashing(false);
     }
@@ -57,11 +61,11 @@ export function VerifyPanel() {
           a different fingerprint and will show NOT FOUND.
         </p>
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white p-8 text-center hover:border-slate-500">
-          <span className="font-medium">{hashing ? "Hashing in your browser..." : "Select a PDF"}</span>
+          <span className="font-medium">{hashing ? "Hashing in your browser..." : "Select a PDF or image"}</span>
           <span className="text-xs text-slate-500">The file stays on this device.</span>
           <input
             type="file"
-            accept="application/pdf,.pdf"
+            accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
             className="sr-only"
             disabled={hashing}
             onChange={(e) => void onFile(e.target.files?.[0])}
@@ -88,9 +92,13 @@ export function VerifyPanel() {
       </section>
 
       {localInfo && (
-        <p className="text-sm text-slate-600">
-          Hashed locally: {localInfo.byteLength.toLocaleString("en-US")} bytes. The file was not uploaded.
-        </p>
+        <section aria-label="Local hash" className="space-y-1 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+          <p className="font-medium">Fingerprint (SHA-256 of the exact bytes)</p>
+          <code data-testid="local-fingerprint" className="block break-all">{localInfo.fingerprint}</code>
+          <p className="text-slate-600">
+            {localInfo.byteLength.toLocaleString("en-US")} bytes hashed in your browser. The file was not uploaded.
+          </p>
+        </section>
       )}
 
       {outcome.phase === "checking" && <Notice>Checking the registry on Sepolia...</Notice>}

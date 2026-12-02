@@ -11,7 +11,7 @@ export function SiteFooter() {
           Your files are hashed in your browser. They are not uploaded, stored or sent to any server.
           This site has no analytics.
         </p>
-        <p>A VALID result proves only that this exact file was registered and not revoked. It is not legal advice.</p>
+        <p>A VALID result shows only that this exact file is registered and not revoked. It does not confirm that the document is genuine, and it is not legal advice.</p>
       </div>
     </footer>
   );

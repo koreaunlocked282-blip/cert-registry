@@ -44,6 +44,11 @@ export function IssuerPanel() {
   async function onPickFile(f: File | undefined) {
     if (!f) return;
     setFormError(null);
+    if (f.size === 0) {
+      setFile(null);
+      setFormError("This file is empty (0 bytes). Choose the certificate file.");
+      return;
+    }
     try {
       const { fingerprint } = await hashFile(f);
       setFile({ fingerprint, name: f.name });
@@ -123,19 +128,20 @@ export function IssuerPanel() {
       {account && isIssuer === false && (
         <Notice tone="warn">This wallet is not an approved issuer. Ask the registry admin to approve it.</Notice>
       )}
-      {disabledReason && <Notice tone="warn">{disabledReason}</Notice>}
+      {/* When the contract is not configured, ConfigNotice already explains it; avoid repeating it. */}
+      {disabledReason && frontendConfig.state === "ready" && <Notice tone="warn">{disabledReason}</Notice>}
       <TxStatus state={tx.state} onReset={tx.reset} />
       {formError && <Notice tone="error">{formError}</Notice>}
 
       <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-semibold">Register a document</h2>
         <p className="text-sm text-slate-600">
-          The PDF is hashed in your browser. Only its 32-byte fingerprint goes on-chain. Never put personal data in the
+          The file is hashed in your browser. Only its 32-byte fingerprint goes on-chain. Never put personal data in the
           file name or on-chain. Use this only for test certificates.
         </p>
         <input
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
           onChange={(e) => void onPickFile(e.target.files?.[0])}
           className="text-sm"
         />

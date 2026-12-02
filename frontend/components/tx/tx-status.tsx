@@ -14,7 +14,9 @@ export function TxStatus({ state, onReset }: { state: TxState; onReset: () => vo
   if (state.phase === "pending") {
     return (
       <Notice>
-        &ldquo;{state.action}&rdquo; was submitted and is waiting for confirmation.{" "}
+        {state.statusUnknown
+          ? `“${state.action}” was sent, but its result could not be checked yet. Open the link to see the status. It may still succeed or fail.`
+          : `“${state.action}” was submitted and is waiting for confirmation.`}{" "}
         <a className="underline" href={txExplorerUrl(state.hash)} target="_blank" rel="noopener noreferrer">
           View on Sepolia Etherscan
         </a>

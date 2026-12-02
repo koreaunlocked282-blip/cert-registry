@@ -83,12 +83,28 @@ Inspected: branch, status, commit history, contract, Hardhat config, deploy and 
 
 - Scaffold: Next.js 16.5.0 App Router, React 19, TypeScript strict, Tailwind CSS 4, ESLint 9, Vitest 4. viem 2.58.8 is the only chain library.
 - Pages: `/`, `/verify`, `/issuer`, `/admin`, `/how-it-works`, `/about`, not-found.
-- Tests: 68 unit tests in 11 files, all passing. They cover SHA-256 vectors, a one-byte change, config gating (wrong chain, http RPC, credentials in the RPC URL, malformed and zero addresses), status mapping, the write gate, write validation, the transaction state machine, error wording, block ranges, wallet chain switching with a mocked provider, and an ABI drift check against the compiled artifact.
+- Tests: 86 unit tests in 13 files, all passing (ABI surface and round-trip tests added in Phase 8B; the 68 count was from the Phase 8 commit). They cover SHA-256 vectors, a one-byte change, config gating (wrong chain, http RPC, credentials in the RPC URL, malformed and zero addresses), status mapping, the write gate, write validation, the transaction state machine, error wording, block ranges, wallet chain switching with a mocked provider, and an ABI drift check against the compiled artifact.
 - Registry read tests use an isolated mock client, labelled as a mock. No live blockchain call was made.
 - Build: `next build` passes with no environment variables. Smoke test: all routes return 200, unknown paths 404, and the security headers are present.
 - Audit: 0 vulnerabilities in the production and full dependency trees.
-- Not done: no contract is deployed, so verification and write flows have not run against a real chain. Browser (Playwright) tests were not run. Mobile layout was checked by CSS review only.
+- Not done: no contract is deployed, so verification and write flows have not run against a real chain. Live-chain state rendering (VALID, REVOKED, NOT FOUND cards from a real node) is not browser-tested.
 - Awaiting deployment: issuer register and revoke, admin approve and remove, issuer list, and certificate history. These show "not configured" until a contract address is set.
+
+## Frontend audit and QA (Phase 8B)
+
+Results as of this commit. Counts come from the commands run in the audit session.
+
+- Unit tests: 105 in 16 files (`npm test`). Includes ABI surface and round-trip tests, hashing and privacy static guard, transaction transitions, and the write-flow tests for the four transaction bugs.
+- Browser tests: 50 Playwright tests on desktop and Pixel 5 (`npm run test:e2e`). They run against the production build, using the system Chrome. Mocked wallet only, injected in tests.
+- Hardhat: 119 passing on the local in-process network. No Sepolia contact.
+- Audits: 0 vulnerabilities, production and full trees.
+- Transaction fixes verified by test: gate messages preserved; blocked attempts from idle recorded as failed; receipt failure after submission keeps the hash and reports "status unknown" (not failed); on-chain revert reported as "mined but rejected, nothing registered or revoked".
+- Hashing: exact bytes, full-buffer read; empty files rejected in the UI; picker accepts PDF or image, matching SPEC.md; no size limit added.
+- Dependency install: `npm ci` from the committed lockfile works without `--legacy-peer-deps`; the resolved tree is identical with and without it. `--legacy-peer-deps` is not needed.
+- Overrides: `ws` 8.23.1 is required (advisory GHSA-37g9-w4hg-h9qr). The `zod` override is redundant but kept as a guard.
+- CSP: limited static CSP added and tested. Full nonce-based CSP is still open.
+- Sepolia: BLOCKED for deployment. Primary sources (EF blog, Sept 2026; ethereum.org) list Sepolia as maintained, with a Glamsterdam activation on 6 Oct 2026 and no retirement date. Older 2025 sources gave an end-of-life of 30 Sept 2026. Re-check on the deployment day.
+- Vercel: root directory `frontend`, default Next.js output, `npm ci`, public `NEXT_PUBLIC_*` variables only. No project created.
 
 ## Git state
 

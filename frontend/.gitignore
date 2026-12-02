@@ -7,6 +7,12 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
+# Browser test output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
 # Secrets: never commit local environment files
 .env
 .env.*

@@ -9,6 +9,7 @@ export default function HomePage() {
         <p className="max-w-2xl text-slate-700">
           Certificates are fingerprinted with SHA-256 and the fingerprints are recorded on a public blockchain. Anyone can
           check a document against the registry. Your file is hashed in your browser and is never uploaded.
+          Original certificates are never stored on-chain. Only their SHA-256 fingerprints are recorded.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/verify" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
@@ -21,7 +22,7 @@ export default function HomePage() {
       </section>
       <ConfigNotice />
       <section className="grid gap-4 sm:grid-cols-3">
-        <Card title="VALID" body="This exact file is registered and has not been revoked." />
+        <Card title="VALID" body="This exact file is registered and not revoked. It does not confirm the document is genuine." />
         <Card title="REVOKED" body="This exact file was registered, then revoked by its issuer." />
         <Card title="NOT FOUND" body="No registration exists for this exact file." />
       </section>

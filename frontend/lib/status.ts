@@ -62,7 +62,7 @@ export function toCertificateRecord(fingerprint: Fingerprint, raw: OnChainCertif
 export const STATE_COPY: Record<CertificateState, { label: string; meaning: string; tone: "good" | "bad" | "neutral" }> = {
   valid: {
     label: "VALID",
-    meaning: "This exact file is registered on-chain and has not been revoked. It does not independently prove the document's real-world legitimacy.",
+    meaning: "This exact file is registered on-chain and has not been revoked. It does not independently prove the document's real-world legitimacy, and it does not check whether the issuer is still approved.",
     tone: "good",
   },
   revoked: {

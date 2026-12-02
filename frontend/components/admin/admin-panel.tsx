@@ -117,7 +117,8 @@ export function AdminPanel() {
       {wallet.account && admin && !isAdmin && (
         <Notice tone="warn">The connected wallet is not the registry admin. Admin actions are disabled.</Notice>
       )}
-      {disabledReason && <Notice tone="warn">{disabledReason}</Notice>}
+      {/* When the contract is not configured, ConfigNotice already explains it; avoid repeating it. */}
+      {disabledReason && frontendConfig.state === "ready" && <Notice tone="warn">{disabledReason}</Notice>}
       <TxStatus state={tx.state} onReset={tx.reset} />
       {formError && <Notice tone="error">{formError}</Notice>}
 

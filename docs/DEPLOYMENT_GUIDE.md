@@ -323,6 +323,6 @@ Do not run any of these steps until the Sepolia deployment is approved.
    - `NEXT_PUBLIC_RPC_URL`: optional. Use a public endpoint, or a provider key restricted to the site's domain. Do not put a credential in the URL. The config rejects URLs that contain one.
    - `NEXT_PUBLIC_DEPLOY_BLOCK`: optional. The block the contract was deployed in.
 3. Do not set any private key, seed phrase, deployer secret, or Etherscan key in the frontend project. Those belong only to the contracts workspace, and only on a machine that runs deployment.
-4. Install command: if Vercel's install fails on peer dependencies, set it to `npm ci --legacy-peer-deps`. The `vitest` 4 peer resolution needed that flag locally. This has not been tested on Vercel yet.
+4. Install command: use the default `npm ci`. Phase 8B verified that a clean `npm ci` from the committed lockfile succeeds, and that the resolved tree is identical with or without `--legacy-peer-deps`. Do not add `--legacy-peer-deps`. Vercel itself has not been run yet.
 5. Build check before any deployment: `npm run check` (typecheck, lint, tests, build) inside `frontend/`.
 6. Production publication needs a separate approval. Preview deployments also need approval before the first run.

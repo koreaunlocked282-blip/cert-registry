@@ -22,6 +22,11 @@ export function ResultCard({
     >
       <h2 className="text-2xl font-bold tracking-wide">{copy.label}</h2>
       <p className="text-sm text-slate-800">{copy.meaning}</p>
+      {record.state === "valid" && (
+        <p className="text-sm text-slate-700">
+          Issuer approval is checked separately, and it can change after registration. A VALID result does not show whether that issuer is approved today.
+        </p>
+      )}
       <dl className="grid gap-3 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="font-medium text-slate-600">File fingerprint (SHA-256)</dt>
         <dd>
