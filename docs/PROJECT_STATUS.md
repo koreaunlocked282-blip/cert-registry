@@ -37,6 +37,48 @@ Local integration tests cover the full deploy and verify workflow on the Hardhat
 | **Pending user actions** | Create two Sepolia test wallets (admin and issuer); obtain Sepolia test ETH from a faucet; create local `contracts/.env` with an RPC URL, the admin test key, and an Etherscan key; decide whether to commit the deployment record after Phase 4B |
 | **Needs approval (Phase 4B)** | Any transaction on Sepolia; funding; running `deploy.js`; approving issuers; issuing or revoking on-chain; running `verify-deployment.js` against the live chain; Etherscan submission; any push or repository creation |
 
+## Master execution progress log
+
+### Phase 1: full project audit (3 Dec 2026)
+
+Inspected: branch, status, commit history, contract, Hardhat config, deploy and verify scripts, env templates, `.gitignore`, frontend directory, Vercel config, wallet code, hashing code, routes, docs.
+
+| Area | Finding |
+|---|---|
+| Branch and tree | `dev/phase-2-contract`, clean, HEAD `a4bafa2` |
+| Contract | `CertificateRegistry.sol` and interface present, unchanged since `d31d49e`. 119 tests passing on the last run. |
+| Hardhat config | Sepolia network and Etherscan key defined from env, no fallback URL |
+| Deploy and verify scripts | Present, Sepolia-only, read-only verify. Not run on Sepolia. |
+| Env templates | `contracts/.env.example` (3 names, empty). `frontend/.env.example` (5 `NEXT_PUBLIC_` names, public values only). |
+| `.gitignore` | `.env` ignored in root and `contracts/`. `contracts/.env` does not exist. |
+| Frontend | **Not started.** `frontend/` contains only `.env.example`. No `package.json`, no `app/`, no components, no wallet code, no hashing code, no routes. |
+| Vercel | **No configuration.** No `vercel.json`, no `.vercel/`, no Vercel CLI installed. |
+| Git remote | **None configured.** `gh` is installed but its token is invalid, so GitHub access is not available from this session. |
+| Documentation | Frontend plan exists in `docs/ARCHITECTURE.md` section 4 (Next.js App Router, TypeScript, Tailwind, wagmi, viem, RainbowKit). Routes and folder layout are written. |
+| Tooling check | npm registry reachable. Current versions seen: next 16.5.0, wagmi 3.7.12, viem 2.58.8. Not installed. |
+
+**Gap analysis**
+
+- Completed: contract, tests, coverage, Slither, deployment and verification workflows, wallet and environment guides, security review.
+- Incomplete: all frontend (Phase 8). Vercel setup (Phase 10). Admin and issuer UI. Public verify UI. Sepolia deployment, Etherscan verification, issuer approval (all need approval).
+- Broken: nothing known broken in the existing code.
+- Security problems found:
+  1. `docs/ARCHITECTURE.md` says `NEXT_PUBLIC_RPC_URL` is "Treat as public". Any URL there, including one with a provider API key, reaches every browser. A public read endpoint should be used, or a key restricted by domain at the provider.
+  2. Frontend hash code, when written, must hash exact bytes and never send the file anywhere.
+  3. The `ws` and `serialize-javascript` dev-only advisories remain (documented, dev-only).
+- Missing integration: no frontend code, no ABI file in `frontend/lib/`, no Vercel project, no Git remote, no GitHub repository.
+- Deployment blockers:
+  1. Wallets not created (user action, Phase 2).
+  2. Sepolia test ETH not obtained (user action). Sepolia's 2025 expected end-of-life (30 Sep 2026) has passed. Re-check before deployment.
+  3. RPC provider not configured (user action).
+  4. `contracts/.env` not created (user action).
+  5. Etherscan API key not obtained (user action).
+  6. GitHub access token invalid, so no push or Vercel Git link is possible until fixed (user action).
+  7. Vercel account and project not set up (user action). No credentials were requested or invented.
+  8. Domain not decided (user decision).
+
+**Stop point.** Phase 1 changes the plan for Phases 8 to 10 (a new Next.js app and its dependency tree). Per the master prompt, the architecture is reported before it changes. No frontend code was written. Phases 2 to 7 need user actions and approvals listed above.
+
 ## Git state
 
 | Item | Value |
