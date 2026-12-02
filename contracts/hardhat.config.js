@@ -1,5 +1,17 @@
 require("@nomicfoundation/hardhat-toolbox");
+const fs = require("fs");
 const path = require("path");
+const { isValidPrivateKey, SEPOLIA_CHAIN_ID } = require("./scripts/lib/config");
+
+/**
+ * Load local secrets from contracts/.env if the file exists.
+ * process.loadEnvFile (Node 20.12+ / 22) does not overwrite variables already set in the shell.
+ * The .env file is ignored by Git. Never commit it. Only .env.example is tracked.
+ */
+const ENV_FILE = path.join(__dirname, ".env");
+if (fs.existsSync(ENV_FILE)) {
+  process.loadEnvFile(ENV_FILE);
+}
 
 /**
  * Offline compiler override.
@@ -47,5 +59,20 @@ module.exports = {
     tests: "./test",
     cache: "./cache",
     artifacts: "./artifacts",
+  },
+  networks: {
+    // Sepolia is defined only for deployment and verification scripts.
+    // If SEPOLIA_RPC_URL or DEPLOYER_PRIVATE_KEY is missing, the scripts stop with a
+    // clear message (scripts/lib/config.js). There is no silent fallback to another chain.
+    // The url is left empty when unset; Hardhat never uses an empty url.
+    sepolia: {
+      url: process.env.SEPOLIA_RPC_URL || "",
+      chainId: SEPOLIA_CHAIN_ID,
+      accounts: isValidPrivateKey(process.env.DEPLOYER_PRIVATE_KEY) ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+    },
+  },
+  etherscan: {
+    // Used only by `npx hardhat verify --network sepolia`. Never printed.
+    apiKey: process.env.ETHERSCAN_API_KEY || "",
   },
 };

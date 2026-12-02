@@ -5,3 +5,8 @@ artifacts/
 coverage/
 coverage.json
 typechain-types/
+
+# Secrets: never commit local environment files (explicit, not only the root rule)
+.env
+.env.*
+!.env.example

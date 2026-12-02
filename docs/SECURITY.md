@@ -134,7 +134,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 **Assessment**
 
-- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode (46) and parallel mode (46). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
+- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode and parallel mode (85 in total, including 46 contract tests). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
 - **`tmp` 0.2.7 (pre-1.0 jump, outside solc's exact pin).** The 0.2.x API used by `solc`'s SMT helper was checked directly: `tmp.fileSync({ postfix })`, write, read, and `removeCallback()` all work with 0.2.7. Our build does not enable the SMT checker, so that helper is not run during compile. **Risk: low. The advisory fix is itself a change in symlink and path handling, which is the reason for the bump.**
 - **`lodash` 4.18.1 (same major, minor bump).** Parents that declare `^4.17.x` are satisfied. Only `ignition-core` (exact `4.17.21`) is outside its declared range, and that package is not used by this project. **Risk: very low.**
 - **`ws` 8.23.1 (same major, minor bump).** Only the websocket code path uses `ws`. The Hardhat in-process network used by the tests does not open a websocket. **Risk: very low.**
@@ -167,7 +167,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 ### 2.5 Hardhat 2 versus Hardhat 3
 
-- **Hardhat 2.30 (current).** Works with the offline compiler override. 46 tests and 100% coverage. Remaining advisories are dev-only.
+- **Hardhat 2.30 (current).** Works with the offline compiler override. 46 contract tests and 39 deployment tests, 100% contract coverage. Remaining advisories are dev-only.
 - **Hardhat 3 (not adopted).** Would clear the remaining moderate items (expected, not tested). Requires an ESM configuration, a new test setup, and a new compiler integration. The offline solc override would need rewriting.
 - **Recommendation:** stay on Hardhat 2 for Phase 4 deployment. Consider Hardhat 3 after deployment, in a separate branch, only if the team wants the audit to be clean or needs its features.
 
@@ -236,17 +236,17 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 ## 5. Deployment prerequisites (Phase 4)
 
-These are required before any Sepolia deployment. Phase 4 has not started.
+These are required before any Sepolia deployment. Phase 4A (deployment preparation) is complete in code and docs. **No deployment has happened.** Phase 4B needs explicit approval.
 
 | # | Prerequisite | Owner | Status |
 |---|---|---|---|
 | P1 | Commit `d31d49e` and the Phase 3 docs are reviewed and approved | Team lead | Pending |
-| P2 | Separate test wallets: one admin, at least one issuer. Admin must not be an issuer in the deployment. | Admin owner | Pending |
-| P3 | Test-only wallets funded with Sepolia test ETH. No real funds. | Admin owner | Pending |
-| P4 | `contracts/.env` created locally, never committed, with `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Admin owner | Pending |
-| P5 | Deployment script written and reviewed (`contracts/scripts/deploy.js`) | Contract pair | Not started |
-| P6 | Post-deploy checks: `admin()` equals the deployer; `isIssuer` is false for the admin until the admin is approved; test issue, verify, revoke on Sepolia | Testing lead | Not started |
-| P7 | Etherscan verification with the exact compiler `0.8.24` and optimizer settings from `hardhat.config.js` | Testing lead | Not started |
+| P2 | Separate test wallets: one admin, at least one issuer. Admin must not be an issuer in the deployment. | Admin owner | Pending (user action, see `docs/DEPLOYMENT_GUIDE.md`) |
+| P3 | Test-only wallets funded with Sepolia test ETH. No real funds. | Admin owner | Pending (user action) |
+| P4 | `contracts/.env` created locally, never committed, with `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Admin owner | Pending (user action). Template ready. |
+| P5 | Deployment script written and reviewed (`contracts/scripts/deploy.js`) | Contract pair | **Prepared in Phase 4A. Not run.** |
+| P6 | Post-deploy checks: `admin()` equals the deployer; `isIssuer` is false for the admin until the admin is approved; test issue, verify, revoke on Sepolia | Testing lead | Read-only check prepared (`contracts/scripts/verify-deployment.js`). Issue and revoke test is manual, Phase 4B. |
+| P7 | Etherscan verification with the exact compiler `0.8.24` and optimizer settings from `hardhat.config.js` | Testing lead | Procedure documented. **Not submitted.** |
 | P8 | SR-01 (first registration wins) accepted for v1 (D13). Re-review required before any production scope. | Team | **Done for v1** |
 | P9 | Team decision on the dev toolchain (Hardhat 2 kept, or Hardhat 3 later) | Team lead | Pending |
 | P10 | Frontend must show issuer address and `isIssuer` on every result (SR-02) | Frontend pair | Phase 5 |
@@ -271,3 +271,57 @@ Phase 4 is blocked until the team approves Phase 3 and authorizes Sepolia work s
 | Forced major versions of `serialize-javascript` and `tmp` through overrides (section 2.3) | Low | Dev tooling | Accepted, re-evaluate on upstream updates |
 
 No Critical or High finding is open in the contract. No Critical or High finding is open in production dependencies.
+
+---
+
+## 7. Deployment security review (Phase 4A)
+
+Scope: the deployment workflow in `contracts/scripts/` and `contracts/hardhat.config.js`. This review covers preparation only. Nothing was deployed, signed, or sent.
+
+### 7.1 Controls in place
+
+| Control | Where | Verified by |
+|---|---|---|
+| Sepolia only: deploy and verify refuse any network other than `sepolia` | `deploy.js`, `verify-deployment.js` | Local run on `hardhat` network aborts with exit code 1 |
+| Chain ID must equal 11155111 before any transaction or read | `lib/config.js` `assertSepolia` | Tests with 31337, 1, 11155112 |
+| RPC URL must be https, not localhost, not mainnet-looking | `lib/config.js` `checkRpcUrl` | Tests |
+| Private key format checked; value never echoed | `lib/config.js` `checkPrivateKey` | Tests check the value is absent from messages |
+| Missing config stops before any network call | `loadDeployConfig` runs first | Run with empty env: aborts, no DNS or RPC request |
+| No silent fallback: missing key gives empty accounts, not a default | `hardhat.config.js` | Compile works without env; deploy stops with message |
+| Typed `DEPLOY` confirmation; non-interactive runs abort | `deploy.js` | Code review (not run) |
+| Balance-zero abort; predicted address shown before sending | `deploy.js` | Code review (not run) |
+| Refuses to start if a deployment record exists; never overwrites | `deploy.js` pre-check, `writeDeploymentRecordSafe` with `wx` flag | Tests |
+| admin() read-back must equal the deployer, else no record is written | `deploy.js` | Code review (not run) |
+| Deployment record holds public data only | `buildDeploymentRecord` | Tests check fields and shape |
+| Errors redacted: known secrets, 32-byte hex, URL paths removed | `lib/config.js` `redact` | Tests; live run with fake endpoint shows no secret |
+| Deploy does not approve issuers; verify does not issue or revoke | Scripts | Test: checks leave `isIssuer` false |
+
+### 7.2 Threats and mitigations
+
+| Threat | Mitigation | Residual risk |
+|---|---|---|
+| Admin deployer key compromised | Sepolia test wallet only; key in local `.env`; no real funds; rotate by redeploying | Low on testnet. Production needs a hardware wallet and a multisig decision (future). |
+| Issuer key compromised | Issuer is a separate wallet (D11); removed issuer loses future issuance; revocation is by original issuer only (D3) | Already-issued records stay valid until revoked (SR-03) |
+| Wrong deployer (wrong key in `.env`) | Preview prints deployer and balance; admin read-back must match | Operator must read the preview before typing `DEPLOY` |
+| Mainnet vs Sepolia confusion | Chain ID check against 11155111; the `sepolia` network is the only deploy target; mainnet-looking RPC rejected | RPC provider could still lie about its chain; mitigated by checking the connected chain ID against the record |
+| Wrong RPC endpoint | https and public-only check; chain ID check; `verify-deployment.js` reads the same chain | Endpoint compromise could feed false reads; compare block number with a second explorer manually |
+| `.env` exposed or committed | `.env` and `.env.*` ignored in root and `contracts/.gitignore`; `.env.example` holds empty values; tracked-file scan found no key or URL with a secret | Operator may paste into chat or a screenshot; the guide forbids this |
+| Secrets in error output | `redact()` on every error path; errors name variables, not values | Unknown error formats from third-party libraries are only partly covered; check output before sharing it |
+| Wrong contract address used by frontend | Record file is the single source; `verify-deployment.js` checks bytecode and admin at that address | Frontend `NEXT_PUBLIC_CONTRACT_ADDRESS` must be set by hand in Phase 5 |
+| Compiler settings differ from the deployed build | Compiler pinned to exact `0.8.24`; config asserts the bundled version; record stores compiler version | Only a length check of deployed code, not an exact bytecode match (immutable values differ). Full check is Etherscan verification. |
+| Metadata corruption | Record shape validated; malformed JSON reported and not modified | A hand-edited record can still point at a wrong but valid-looking address; the chain checks catch most cases |
+| Wrong immutable admin | `admin` is set once in the constructor; deploy and verify both read `admin()` back and compare | If the wrong deployer is used, the contract is permanently wrong; a new deployment is needed (D5) |
+| Unintended issuer authorisation at deployment | Deploy script does not call `addIssuer`; verify reports `isIssuer(admin)` as INFO | Issuers are approved by hand in Phase 4B, one at a time |
+| Accidental transaction during verification | `verify-deployment.js` uses a read-only provider and calls only `view` functions | None known |
+| Re-running deploy by mistake | Existing record blocks a second deployment before any transaction | Operator can move the record aside; this is manual and deliberate |
+
+### 7.3 Known limits of this preparation
+
+- Deploy and verify have not been executed against Sepolia. Behaviour on a live node is untested. Phase 4B will test it with real test ETH.
+- The script tests use a local Hardhat node and fake key values. They do not check a real provider.
+- The deployed-code check compares length only. Source-level verification depends on Etherscan, which was not submitted.
+- Nothing here addresses production key management. That is out of scope for v1.
+
+### 7.4 Actions that need Phase 4B approval
+
+Creating the test wallets, funding them, placing a key in `.env`, running `deploy.js`, approving issuers, issuing or revoking test certificates, running `verify-deployment.js` against the live chain, and submitting to Etherscan. None of these has been done.

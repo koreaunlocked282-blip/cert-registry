@@ -1,10 +1,19 @@
 # PROJECT_STATUS
 
-Last updated: 2026-12-03 (Phase 3: final security review and deployment readiness)
+Last updated: 2026-12-03 (Phase 4A: deployment preparation)
 
 ## Current phase
 
-**Phase 3: Final security review and deployment readiness.** Review and documentation complete. Verification results recorded below. **Stopped for approval.** Phase 4 (Sepolia deployment) is not started and needs separate authorization.
+**Phase 4A: Deployment preparation. Complete in code and docs. Stopped for approval.** No Sepolia deployment, transaction, ETH spend, Etherscan submission, push, or GitHub repository has been created. **Phase 4B (actual Sepolia deployment) needs explicit authorization.**
+
+### Phase 4A status (three buckets)
+
+| Bucket | Items |
+|---|---|
+| **Completed** | `contracts/scripts/lib/config.js` (validation, redaction, chain check, record handling, checks); `contracts/scripts/deploy.js`; `contracts/scripts/verify-deployment.js` (read-only); `contracts/test/deployment.test.js` (39 tests, no real keys); Sepolia network and Etherscan blocks in `hardhat.config.js`; `contracts/.env.example` template; explicit `.env` rules in `contracts/.gitignore`; npm scripts `test:deployment`, `deploy:sepolia`, `verify:deployment`, `etherscan:sepolia`; `docs/DEPLOYMENT_GUIDE.md`; deployment security review in `docs/SECURITY.md` section 7 |
+| **Prepared, not executed** | Sepolia deployment (`deploy.js`); post-deploy read-only verification (`verify-deployment.js`); Etherscan verification (documented only); issuer approval and test issue/revoke lifecycle (documented only) |
+| **Pending user actions** | Create two Sepolia test wallets (admin and issuer); obtain Sepolia test ETH from a faucet; create local `contracts/.env` with an RPC URL, the admin test key, and an Etherscan key; decide whether to commit the deployment record after Phase 4B |
+| **Needs approval (Phase 4B)** | Any transaction on Sepolia; funding; running `deploy.js`; approving issuers; issuing or revoking on-chain; running `verify-deployment.js` against the live chain; Etherscan submission; any push or repository creation |
 
 ## Git state
 
@@ -12,7 +21,8 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 |---|---|
 | Branch | `dev/phase-2-contract` |
 | Phase 2 commit (unchanged) | `d31d49e43397be48374674a178138674c71c9868` |
-| Phase 3 commit | see the final report (created after this document was written) |
+| Phase 3 commit | `c144469` (docs), `6eed3ab` (SR-01 test and docs) |
+| Phase 4A commit | `feat(deploy): prepare secure Sepolia deployment workflow` (created after this document was written; see the final report) |
 | Pushed | No |
 | `main` | Untouched. Not created by this work. |
 | GitHub repository | Not created |
@@ -41,8 +51,12 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 |---|---|---|
 | Clean compile | `npx hardhat clean && npx hardhat compile` | Compiled successfully (see final report) |
 | Compiler | build-info | `solcVersion: 0.8.24` |
-| Serial tests | `npx hardhat test` | 46 passing, 0 failing |
-| Parallel tests | `npx hardhat test --parallel` | 46 passing, 0 failing |
+| Serial tests | `npx hardhat test` | 85 passing, 0 failing (46 contract, 39 deployment) |
+| Parallel tests | `npx hardhat test --parallel` | 85 passing, 0 failing |
+| Deployment safety: deploy on `hardhat` network | `npx hardhat run scripts/deploy.js --network hardhat` | Refused, exit 1, no transaction |
+| Deployment safety: deploy on `sepolia` without `.env` | `env -u ... npx hardhat run scripts/deploy.js --network sepolia` | Stopped with config message, exit 1, no RPC call |
+| Redaction with fake endpoint | verify script, fake RPC host with secret path | Host resolved to DNS error; secret path absent from output |
+| JS syntax | `node --check` on scripts and config | All pass |
 | Coverage | `npx hardhat coverage` | 100% statements, branches, functions, lines (`CertificateRegistry.sol`) |
 | Slither | `npm run slither` | 0 results, 102 detectors |
 | Production audit | `npm audit --omit=dev` | 0 vulnerabilities |
@@ -52,7 +66,8 @@ Last updated: 2026-12-03 (Phase 3: final security review and deployment readines
 
 | File | Status |
 |---|---|
-| `docs/SECURITY.md` | Rewritten for Phase 3: independent review, dependency compatibility matrix, what SHA-256 does and does not prove, deployment prerequisites |
+| `docs/SECURITY.md` | Rewritten for Phase 3, extended in Phase 4A with section 7 (deployment security review, threats, residual risks) |
+| `docs/DEPLOYMENT_GUIDE.md` | New in Phase 4A: wallets, faucet, `.env`, deploy, issuer lifecycle, Etherscan procedure (not run) |
 | `docs/SPEC.md` | Updated: section 9A "Meaning of results" (UI wording rules), D9 to D12 |
 | `docs/ARCHITECTURE.md` | Updated: tooling rows, risks R11 to R14 |
 | `README.md` | Rewritten: problem, scope, on-chain and off-chain split, proof limits, contract, commands, verification, deployment prerequisites, limitations, team table |

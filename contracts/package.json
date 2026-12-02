@@ -11,7 +11,11 @@
     "test": "hardhat test",
     "coverage": "hardhat coverage",
     "slither": "slither . --hardhat-ignore-compile --exclude-dependencies",
-    "clean": "hardhat clean"
+    "clean": "hardhat clean",
+    "test:deployment": "hardhat test test/deployment.test.js",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "verify:deployment": "hardhat run scripts/verify-deployment.js --network sepolia",
+    "etherscan:sepolia": "hardhat verify --network sepolia"
   },
   "keywords": [],
   "author": "",

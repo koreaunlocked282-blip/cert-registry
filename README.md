@@ -118,7 +118,7 @@ Run inside `contracts/`:
 ```bash
 npm run clean        # remove build output
 npm run compile      # compile with solc 0.8.24
-npm test             # run the Hardhat test suite (46 tests)
+npm test             # run the Hardhat test suite (85 tests: 46 contract, 39 deployment)
 npm run coverage     # solidity-coverage report
 npm run slither      # Slither static analysis (run after a clean compile)
 ```
@@ -129,20 +129,32 @@ Parallel test mode: `npx hardhat test --parallel`.
 
 Recorded in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md). In short, at the Phase 2 commit:
 
-- 46 tests pass in serial and parallel mode.
+- 85 tests pass in serial and parallel mode (46 contract tests, 39 deployment tests).
 - Coverage: 100% statements, branches, functions, and lines for `CertificateRegistry.sol`.
 - Slither: 0 results across 102 detectors.
 - `npm audit --omit=dev`: 0 vulnerabilities. Full `npm audit`: 0 critical, 0 high, with development-only moderate and low items remaining.
 
-## Deployment (Phase 4, not yet run)
+## Deployment (Phase 4A prepared, NOT executed)
 
-Sepolia deployment has not been performed. The prerequisites are listed in [`docs/SECURITY.md`](docs/SECURITY.md) section 5. Summary:
+The deployment workflow is written and tested locally. **No Sepolia deployment has happened.** No transaction has been sent, no ETH spent, and nothing was submitted to Etherscan. The full procedure is in [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md). The security review is in [`docs/SECURITY.md`](docs/SECURITY.md) section 7.
 
-1. Separate admin and issuer wallets, both test-only.
-2. Sepolia test ETH in the deployer wallet.
-3. Local `.env` with RPC URL, deployer key, and Etherscan key (never committed).
-4. Deployment script and post-deploy checks.
-5. Etherscan verification with compiler `0.8.24`.
+| Item | State |
+|---|---|
+| `contracts/scripts/deploy.js`, `verify-deployment.js`, config helpers | Prepared, tested with mocks and a local network |
+| Deployment tests (`contracts/test/deployment.test.js`) | 39 passing, no real keys |
+| Separate admin and issuer test wallets | Pending, user action |
+| Sepolia test ETH | Pending, user action |
+| Local `contracts/.env` (RPC URL, deployer key, Etherscan key) | Pending, user action. Template in `contracts/.env.example`. |
+| Sepolia deployment | **Not done. Needs Phase 4B approval.** |
+| Etherscan verification | Documented. **Not submitted.** |
+
+Commands (none has been run against Sepolia):
+
+```bash
+cd contracts
+npm run deploy:sepolia        # Phase 4B only
+npm run verify:deployment     # read-only, after deployment
+```
 
 ## Frontend deployment (Phase 9, not yet run)
 
@@ -207,6 +219,7 @@ Member names and GitHub usernames are to be filled in by the team. Each member m
 
 - [x] Scope and specification
 - [x] Smart contract with 46 tests, 100% coverage, Slither clean
+- [x] Sepolia deployment workflow prepared and tested locally (Phase 4A; not executed)
 - [x] Security review and dependency analysis
 - [ ] Sepolia deployment (Phase 4, awaiting approval)
 - [ ] Etherscan verification
