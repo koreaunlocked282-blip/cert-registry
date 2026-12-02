@@ -79,6 +79,17 @@ Inspected: branch, status, commit history, contract, Hardhat config, deploy and 
 
 **Stop point.** Phase 1 changes the plan for Phases 8 to 10 (a new Next.js app and its dependency tree). Per the master prompt, the architecture is reported before it changes. No frontend code was written. Phases 2 to 7 need user actions and approvals listed above.
 
+## Frontend implementation (Phase 8)
+
+- Scaffold: Next.js 16.5.0 App Router, React 19, TypeScript strict, Tailwind CSS 4, ESLint 9, Vitest 4. viem 2.58.8 is the only chain library.
+- Pages: `/`, `/verify`, `/issuer`, `/admin`, `/how-it-works`, `/about`, not-found.
+- Tests: 68 unit tests in 11 files, all passing. They cover SHA-256 vectors, a one-byte change, config gating (wrong chain, http RPC, credentials in the RPC URL, malformed and zero addresses), status mapping, the write gate, write validation, the transaction state machine, error wording, block ranges, wallet chain switching with a mocked provider, and an ABI drift check against the compiled artifact.
+- Registry read tests use an isolated mock client, labelled as a mock. No live blockchain call was made.
+- Build: `next build` passes with no environment variables. Smoke test: all routes return 200, unknown paths 404, and the security headers are present.
+- Audit: 0 vulnerabilities in the production and full dependency trees.
+- Not done: no contract is deployed, so verification and write flows have not run against a real chain. Browser (Playwright) tests were not run. Mobile layout was checked by CSS review only.
+- Awaiting deployment: issuer register and revoke, admin approve and remove, issuer list, and certificate history. These show "not configured" until a contract address is set.
+
 ## Git state
 
 | Item | Value |

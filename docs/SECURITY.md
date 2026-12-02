@@ -389,3 +389,24 @@ Creating the test wallets, funding them, placing a key in `.env`, running `deplo
 ### 8.4 Status
 
 Phase 4B-1 is documentation and checks only. No wallet was created by Claude, no key or seed phrase was requested or seen, no faucet was used, and no transaction was sent. `contracts/.env` does not exist.
+
+## Frontend findings (Phase 8)
+
+Scope: the `frontend/` Next.js application as built on the `dev/phase-2-contract` branch. The contract is unchanged.
+
+| ID | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| FE-01 | Medium | `NEXT_PUBLIC_*` values, including the RPC URL, are visible to every visitor. | Config rejects http URLs and URLs with credentials. Docs require a public endpoint or a domain-restricted key. | Open: depends on the RPC provider choice |
+| FE-02 | Medium | No Content-Security-Policy is set. | Other headers set in `next.config.ts` (nosniff, Referrer-Policy, frame denial, Permissions-Policy). Nonce-based CSP is a follow-up. | Open |
+| FE-03 | Low | The write gate in the UI is a usability check only. A user can change the page. | The contract enforces `NotAdmin`, `NotIssuer`, `NotOriginalIssuer`, and first-registration-wins on every call. | Accepted (contract is the authority) |
+| FE-04 | Low | A verify result can be shown from a compromised browser or page. | The result comes only from `verify()` on the chain. Hashing is local. Readers should check the fingerprint against the chain directly. | Accepted, documented |
+| FE-05 | Low | Hashing uses Web Crypto SHA-256 over the exact bytes. | Unit tests check the published vectors and a one-byte change. | Closed (tested) |
+| FE-06 | Info | Files are not uploaded or stored. There are no analytics. | Verified by code review. No network call carries file bytes. | Closed |
+| FE-07 | Info | Sepolia end-of-life risk. Re-check the network status before deployment. | Recorded in Phase 4 prerequisites. | Open |
+| FE-08 | Info | The dependency tree was reduced to viem only. | 0 advisories in production and full trees, after scoped overrides for `ws` 8.23.1 and `abitype`'s `zod` 4.6.7. `npm audit fix --force` was rejected because it downgrades viem. | Closed |
+
+Notes:
+- Vitest 4 needs `npm install --legacy-peer-deps`. npm's arborist crashed without it. Lockfile is committed.
+- `npm ls` reports some optional packages (`tslib`, `@img/sharp-wasm32`, `@emnapi/runtime`) as extraneous. Next.js installs them. They are not vulnerabilities.
+- `next build` rewrote `tsconfig.json` (`jsx` set to `react-jsx`). This is the Next.js default and is committed.
+- WalletConnect is not supported in v1. The injected wallet path is the only one.

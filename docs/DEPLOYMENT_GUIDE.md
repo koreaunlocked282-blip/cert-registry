@@ -311,3 +311,18 @@ Error messages are redacted. If you share an error with the team, check it first
 | Sepolia deployment | **Not done. Needs Phase 4B-2 approval.** |
 | Issuer approval, test issue and revoke on Sepolia | **Not done. Needs Phase 4B-3 approval.** |
 | Etherscan verification | **Documented, not submitted.** |
+
+## Frontend deployment (Vercel, not yet run)
+
+Do not run any of these steps until the Sepolia deployment is approved.
+
+1. Vercel project: import the Git repository, set **Root Directory** to `frontend`, framework preset Next.js. Node.js 20.9 or later is required (see `engines` in `frontend/package.json`).
+2. Environment variables (Production and Preview), all public:
+   - `NEXT_PUBLIC_CONTRACT_ADDRESS`: the address recorded after the Sepolia deployment. Never invent it.
+   - `NEXT_PUBLIC_CHAIN_ID`: `11155111`.
+   - `NEXT_PUBLIC_RPC_URL`: optional. Use a public endpoint, or a provider key restricted to the site's domain. Do not put a credential in the URL. The config rejects URLs that contain one.
+   - `NEXT_PUBLIC_DEPLOY_BLOCK`: optional. The block the contract was deployed in.
+3. Do not set any private key, seed phrase, deployer secret, or Etherscan key in the frontend project. Those belong only to the contracts workspace, and only on a machine that runs deployment.
+4. Install command: if Vercel's install fails on peer dependencies, set it to `npm ci --legacy-peer-deps`. The `vitest` 4 peer resolution needed that flag locally. This has not been tested on Vercel yet.
+5. Build check before any deployment: `npm run check` (typecheck, lint, tests, build) inside `frontend/`.
+6. Production publication needs a separate approval. Preview deployments also need approval before the first run.

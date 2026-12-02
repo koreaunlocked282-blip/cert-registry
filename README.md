@@ -2,7 +2,7 @@
 
 A blockchain registry for certificates. An authorized institution registers a certificate's SHA-256 fingerprint on Ethereum. Anyone can later check, without a wallet, whether a file matches a registered fingerprint and whether it has been revoked.
 
-> Status: smart contract and tests are complete and committed locally (Phase 2 and 3). Sepolia deployment, frontend, and deployment on Vercel are not started. See [Status](#status).
+> Status: smart contract and tests are complete (Phases 2 and 3). The frontend is implemented and tested locally (Phase 8). Sepolia deployment and Vercel deployment are not started and need explicit approval. See [Status](#status).
 
 ## Problem
 
@@ -30,7 +30,7 @@ Checking a certificate today usually means calling the issuing university, which
 | Admin approves and removes issuers | Implemented and tested (contract) |
 | Issuer registers a certificate hash | Implemented and tested (contract) |
 | Original issuer revokes a certificate | Implemented and tested (contract) |
-| Public verification by hash (`Valid`, `Revoked`, `NotFound`) | Implemented and tested (contract). Frontend not started. |
+| Public verification by hash (`Valid`, `Revoked`, `NotFound`) | Implemented and tested (contract). Frontend `/verify` implemented locally; needs a deployed contract to return real results. |
 | Removed issuers keep their certificates and can still revoke them | Implemented and tested (contract, decision D1) |
 | Browser-side SHA-256 of the file | Not started (Phase 5) |
 | Admin, issuer, and verifier web interfaces | Not started (Phases 5 to 7) |
@@ -85,7 +85,7 @@ The full specification, including the design decisions D1 to D12, is in [`docs/S
 
 ```
 contracts/   Solidity contract, Hardhat tests, configuration
-frontend/    Web application (not started; only .env.example exists)
+frontend/    Next.js web application (implemented locally, not deployed)
 docs/        Specification, architecture, security review, project status
 ```
 
@@ -97,7 +97,7 @@ docs/        Specification, architecture, security review, project status
 | Contract tooling | Hardhat 2.30.0, toolbox 5.0.0, Chai (through toolbox), solidity-coverage 0.8.17 |
 | Static analysis | Slither 0.11.6 |
 | Network | Ethereum Sepolia testnet (planned, Phase 4) |
-| Frontend (planned) | Next.js, TypeScript, Tailwind CSS, wagmi, viem, RainbowKit, Lucide React, Framer Motion |
+| Frontend | Next.js 16 (App Router), TypeScript, Tailwind CSS 4, viem. Deviations from the original plan are listed in docs/ARCHITECTURE.md section 4 |
 | Hosting (planned) | Vercel |
 
 ## Setup
@@ -158,7 +158,7 @@ npm run verify:deployment     # read-only, after deployment
 
 ## Frontend deployment (Phase 9, not yet run)
 
-The frontend has not been started. It will be hosted on Vercel and will read the deployed contract address from environment variables.
+The frontend builds with no environment variables and then shows a 'not configured' notice. It will be hosted on Vercel with the root directory set to `frontend`, and it reads the deployed contract address from public `NEXT_PUBLIC_` variables. Steps are in docs/DEPLOYMENT_GUIDE.md. Nothing has been deployed.
 
 ## Demo workflow
 
@@ -223,7 +223,8 @@ Member names and GitHub usernames are to be filled in by the team. Each member m
 - [x] Security review and dependency analysis
 - [ ] Sepolia deployment (Phase 4, awaiting approval)
 - [ ] Etherscan verification
-- [ ] Frontend (Phases 5 to 7)
+- [x] Frontend implemented locally (Phase 8), with tests and build passing
+- [ ] Frontend deployed to Vercel (needs approval)
 - [ ] Live demo link on Vercel
 - [ ] Pitch deck and demo guide
 

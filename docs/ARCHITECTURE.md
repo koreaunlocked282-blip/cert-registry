@@ -91,7 +91,9 @@ flowchart TD
 
 ## 4. Frontend architecture
 
-Stack: Next.js (App Router), TypeScript, Tailwind CSS, wagmi, viem, RainbowKit, TanStack Query (a wagmi dependency), Lucide React, Framer Motion.
+Planned stack: Next.js (App Router), TypeScript, Tailwind CSS, wagmi, viem, RainbowKit, TanStack Query (a wagmi dependency), Lucide React, Framer Motion.
+
+**Implemented stack (deviation, recorded in Phase 8).** Next.js 16 App Router, TypeScript (strict), Tailwind CSS 4, viem 2 only. wagmi, RainbowKit, TanStack Query, Lucide React and Framer Motion were not installed. Reason: wagmi 2.x pulled in WalletConnect, Reown AppKit and other connector packages, which produced 19 high and 7 moderate advisories in the production tree. The UI does not need the animation or icon libraries for v1. Wallet access uses the injected EIP-1193 provider (`window.ethereum`), and the browser wallet signs. WalletConnect is not supported in v1.
 
 ### Routes
 
@@ -158,7 +160,6 @@ Values are never committed. Only the `.env.example` files are in Git.
 | `NEXT_PUBLIC_CHAIN_ID` | frontend | `11155111` (Sepolia) | No |
 | `NEXT_PUBLIC_RPC_URL` | frontend | Public read RPC | Treat as public |
 | `NEXT_PUBLIC_DEPLOY_BLOCK` | frontend | Start block for event history | No |
-| `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | frontend | RainbowKit / WalletConnect | Public ID, but keep in env |
 
 Anything prefixed `NEXT_PUBLIC_` ends up in the browser bundle. It must never hold a secret.
 
@@ -173,7 +174,7 @@ Anything prefixed `NEXT_PUBLIC_` ends up in the browser bundle. It must never ho
 | Coverage | `solidity-coverage` | Real numbers only |
 | Static analysis | Slither | Installed in Phase 2 security step |
 | Node | v22 is available in the workspace | Check each package's engine requirement |
-| Wallet UI | RainbowKit | Named in the prompt, as an equivalent to WalletConnect-compatible UI |
+| Wallet UI | Injected browser wallet (EIP-1193), no wallet library | RainbowKit dropped to avoid its connector dependency tree; see section 4 |
 
 ## 7. Risks
 
