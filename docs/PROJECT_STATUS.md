@@ -1,16 +1,16 @@
 # PROJECT_STATUS
 
-Last updated: 2026-12-03 (Phase 4A: deployment preparation)
+Last updated: 2026-12-03 (Phase 4A: deployment preparation, gap closure)
 
 ## Current phase
 
-**Phase 4A: Deployment preparation. Complete in code and docs. Stopped for approval.** No Sepolia deployment, transaction, ETH spend, Etherscan submission, push, or GitHub repository has been created. **Phase 4B (actual Sepolia deployment) needs explicit authorization.**
+**Phase 4A: Deployment preparation and gap closure. Complete in code and docs. Stopped for approval.** Local integration tests cover the full deploy and verify workflow on the Hardhat network only. **No real Sepolia test has been run.** No Sepolia deployment, transaction, ETH spend, Etherscan submission, push, or GitHub repository has been created. **Phase 4B (actual Sepolia deployment) needs explicit authorization.**
 
 ### Phase 4A status (three buckets)
 
 | Bucket | Items |
 |---|---|
-| **Completed** | `contracts/scripts/lib/config.js` (validation, redaction, chain check, record handling, checks); `contracts/scripts/deploy.js`; `contracts/scripts/verify-deployment.js` (read-only); `contracts/test/deployment.test.js` (39 tests, no real keys); Sepolia network and Etherscan blocks in `hardhat.config.js`; `contracts/.env.example` template; explicit `.env` rules in `contracts/.gitignore`; npm scripts `test:deployment`, `deploy:sepolia`, `verify:deployment`, `etherscan:sepolia`; `docs/DEPLOYMENT_GUIDE.md`; deployment security review in `docs/SECURITY.md` section 7 |
+| **Completed** | Gap closure: `contracts/scripts/lib/deployment.js` and `contracts/scripts/lib/verification.js` (workflow logic with injected dependencies); local integration tests `contracts/test/deployment-workflow.test.js` and `contracts/test/verification-workflow.test.js` (Hardhat network only); safety review findings F1 to F7 fixed (SECURITY.md 7.4). `contracts/scripts/lib/config.js` (validation, redaction, chain check, record handling, checks); `contracts/scripts/deploy.js`; `contracts/scripts/verify-deployment.js` (read-only); `contracts/test/deployment.test.js` (39 tests, no real keys); Sepolia network and Etherscan blocks in `hardhat.config.js`; `contracts/.env.example` template; explicit `.env` rules in `contracts/.gitignore`; npm scripts `test:deployment`, `deploy:sepolia`, `verify:deployment`, `etherscan:sepolia`; `docs/DEPLOYMENT_GUIDE.md`; deployment security review in `docs/SECURITY.md` section 7 |
 | **Prepared, not executed** | Sepolia deployment (`deploy.js`); post-deploy read-only verification (`verify-deployment.js`); Etherscan verification (documented only); issuer approval and test issue/revoke lifecycle (documented only) |
 | **Pending user actions** | Create two Sepolia test wallets (admin and issuer); obtain Sepolia test ETH from a faucet; create local `contracts/.env` with an RPC URL, the admin test key, and an Etherscan key; decide whether to commit the deployment record after Phase 4B |
 | **Needs approval (Phase 4B)** | Any transaction on Sepolia; funding; running `deploy.js`; approving issuers; issuing or revoking on-chain; running `verify-deployment.js` against the live chain; Etherscan submission; any push or repository creation |
@@ -22,7 +22,8 @@ Last updated: 2026-12-03 (Phase 4A: deployment preparation)
 | Branch | `dev/phase-2-contract` |
 | Phase 2 commit (unchanged) | `d31d49e43397be48374674a178138674c71c9868` |
 | Phase 3 commit | `c144469` (docs), `6eed3ab` (SR-01 test and docs) |
-| Phase 4A commit | `feat(deploy): prepare secure Sepolia deployment workflow` (created after this document was written; see the final report) |
+| Phase 4A commit | `e1666c0` (`feat(deploy): prepare secure Sepolia deployment workflow`) |
+| Gap-closure commit | Created after this document was written; see the final report. Separate from `e1666c0`. |
 | Pushed | No |
 | `main` | Untouched. Not created by this work. |
 | GitHub repository | Not created |
@@ -51,8 +52,8 @@ Last updated: 2026-12-03 (Phase 4A: deployment preparation)
 |---|---|---|
 | Clean compile | `npx hardhat clean && npx hardhat compile` | Compiled successfully (see final report) |
 | Compiler | build-info | `solcVersion: 0.8.24` |
-| Serial tests | `npx hardhat test` | 85 passing, 0 failing (46 contract, 39 deployment) |
-| Parallel tests | `npx hardhat test --parallel` | 85 passing, 0 failing |
+| Serial tests | `npx hardhat test` | 119 passing, 0 failing (46 contract, 39 config and safety, 34 local integration and verification) |
+| Parallel tests | `npx hardhat test --parallel` | 119 passing, 0 failing |
 | Deployment safety: deploy on `hardhat` network | `npx hardhat run scripts/deploy.js --network hardhat` | Refused, exit 1, no transaction |
 | Deployment safety: deploy on `sepolia` without `.env` | `env -u ... npx hardhat run scripts/deploy.js --network sepolia` | Stopped with config message, exit 1, no RPC call |
 | Redaction with fake endpoint | verify script, fake RPC host with secret path | Host resolved to DNS error; secret path absent from output |

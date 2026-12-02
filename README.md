@@ -118,7 +118,7 @@ Run inside `contracts/`:
 ```bash
 npm run clean        # remove build output
 npm run compile      # compile with solc 0.8.24
-npm test             # run the Hardhat test suite (85 tests: 46 contract, 39 deployment)
+npm test             # run the Hardhat test suite (119 tests: 46 contract, 39 config and safety, 34 local integration and verification)
 npm run coverage     # solidity-coverage report
 npm run slither      # Slither static analysis (run after a clean compile)
 ```
@@ -129,7 +129,7 @@ Parallel test mode: `npx hardhat test --parallel`.
 
 Recorded in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md). In short, at the Phase 2 commit:
 
-- 85 tests pass in serial and parallel mode (46 contract tests, 39 deployment tests).
+- 119 tests pass in serial and parallel mode (46 contract tests, 73 deployment-related tests, all run on local Hardhat networks or without a network).
 - Coverage: 100% statements, branches, functions, and lines for `CertificateRegistry.sol`.
 - Slither: 0 results across 102 detectors.
 - `npm audit --omit=dev`: 0 vulnerabilities. Full `npm audit`: 0 critical, 0 high, with development-only moderate and low items remaining.

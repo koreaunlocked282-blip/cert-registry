@@ -289,22 +289,38 @@ async function runDeploymentChecks({
     );
   }
 
-  const onChainAdmin = await readAdmin();
+  // A read that throws (for example, no contract code at the address) is a failed check, not a crash.
+  let onChainAdmin;
+  try {
+    onChainAdmin = await readAdmin();
+  } catch {
+    onChainAdmin = undefined;
+  }
   add(
     "admin() matches the recorded admin",
-    String(onChainAdmin).toLowerCase() === String(record.adminAddress).toLowerCase(),
-    `on-chain=${onChainAdmin}, record=${record.adminAddress}`
+    onChainAdmin !== undefined && String(onChainAdmin).toLowerCase() === String(record.adminAddress).toLowerCase(),
+    onChainAdmin === undefined
+      ? "admin() could not be read at this address"
+      : `on-chain=${onChainAdmin}, record=${record.adminAddress}`
   );
 
   if (readIsIssuer) {
     // Informational: the admin is not an issuer unless explicitly approved (D11).
-    const adminIsIssuer = await readIsIssuer(record.adminAddress);
+    let adminIsIssuer = null;
+    try {
+      adminIsIssuer = await readIsIssuer(record.adminAddress);
+    } catch {
+      adminIsIssuer = null;
+    }
     checks.push({
       name: "INFO: admin approved as issuer?",
       pass: true,
-      detail: adminIsIssuer
-        ? "yes. Review this: the production deployment should not approve the admin as an issuer (SECURITY.md SR-05)."
-        : "no (expected)",
+      detail:
+        adminIsIssuer === null
+          ? "could not be read"
+          : adminIsIssuer
+          ? "yes. Review this: the production deployment should not approve the admin as an issuer (SECURITY.md SR-05)."
+          : "no (expected)",
     });
   }
 

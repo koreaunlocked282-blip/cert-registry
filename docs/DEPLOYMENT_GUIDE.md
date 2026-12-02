@@ -67,6 +67,19 @@ npx hardhat run scripts/deploy.js --network hardhat          # must refuse: not 
 npx hardhat run scripts/deploy.js --network sepolia          # without .env: stops with a message
 ```
 
+### 5.1 Test layers: what has been tested, and where
+
+| Layer | What it covers | Network | Status |
+|---|---|---|---|
+| Config and safety unit tests (`test/deployment.test.js`) | RPC URL, key and API key format, chain ID rules, redaction, record handling | None (pure functions) | Done, passing |
+| Local deployment integration (`test/deployment-workflow.test.js`) | The full deploy workflow with the real `CertificateRegistry`: config check, chain check, deployment, admin read-back, bytecode, metadata fields, no overwrite, abort paths, admin-mismatch path | **Hardhat in-process network only** (chain 31337), Hardhat's own accounts, no real key | Done, passing |
+| Local verification tests (`test/verification-workflow.test.js`) | Read-only checks: chain ID, bytecode, admin, metadata, wrong address, issuer status, no state change | **Hardhat in-process network only** | Done, passing |
+| **Real Sepolia test** | Deployment, RPC behaviour, gas, block explorer, verification on Etherscan | **Sepolia testnet** | **NOT DONE. Requires Phase 4B approval.** |
+
+The local tests use the production workflow code (`scripts/lib/deployment.js`, `scripts/lib/verification.js`). The only difference from production is the injected target (local chain 31337 instead of Sepolia 11155111) and the injected signer (a Hardhat account instead of a key from `.env`). The production entry points (`scripts/deploy.js`, `scripts/verify-deployment.js`) still hardcode Sepolia and chain 11155111. A test checks that they do.
+
+Passing local tests do **not** prove that a Sepolia deployment works. They do not test a live RPC provider, real gas prices, the block explorer, or Etherscan.
+
 ## 6. Deploy [Phase 4B, requires approval]
 
 ```bash
@@ -143,7 +156,10 @@ Error messages are redacted. If you share an error with the team, check it first
 | Item | State |
 |---|---|
 | Deploy, verify, and config scripts written | Done (Phase 4A) |
-| Deployment tests (39) on local network with fake values | Done, passing (Phase 4A) |
+| Config and safety unit tests (39) | Done, passing |
+| Local deployment integration tests (local Hardhat network only) | Done, passing (gap closure) |
+| Local verification tests (local Hardhat network only) | Done, passing (gap closure) |
+| Total automated tests | 119 passing (46 contract, 73 deployment and verification) |
 | Wallets, faucet, `.env` | **Pending, user action (Phase 4B)** |
 | Sepolia deployment | **Not done. Needs approval.** |
 | Issuer approval, test issue and revoke on Sepolia | **Not done. Needs approval.** |

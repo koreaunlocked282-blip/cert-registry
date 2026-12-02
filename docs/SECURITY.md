@@ -134,7 +134,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 **Assessment**
 
-- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode and parallel mode (85 in total, including 46 contract tests). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
+- **`serialize-javascript` 7.1.4 (major, outside mocha's range).** This is the most significant override. No 6.x version is patched: the advisories cover every 6.x release, so staying on 6.x means keeping a high-severity advisory in the dev tree. The override is kept because it removes that advisory and mocha's serialization is exercised only in parallel mode. Tests pass in serial mode and parallel mode (119 in total, including 46 contract tests). It does not touch the contract, the compiler, or any shipped code. **Risk: low for this project. Re-evaluate when mocha publishes a release that accepts 7.x.**
 - **`tmp` 0.2.7 (pre-1.0 jump, outside solc's exact pin).** The 0.2.x API used by `solc`'s SMT helper was checked directly: `tmp.fileSync({ postfix })`, write, read, and `removeCallback()` all work with 0.2.7. Our build does not enable the SMT checker, so that helper is not run during compile. **Risk: low. The advisory fix is itself a change in symlink and path handling, which is the reason for the bump.**
 - **`lodash` 4.18.1 (same major, minor bump).** Parents that declare `^4.17.x` are satisfied. Only `ignition-core` (exact `4.17.21`) is outside its declared range, and that package is not used by this project. **Risk: very low.**
 - **`ws` 8.23.1 (same major, minor bump).** Only the websocket code path uses `ws`. The Hardhat in-process network used by the tests does not open a websocket. **Risk: very low.**
@@ -167,7 +167,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 ### 2.5 Hardhat 2 versus Hardhat 3
 
-- **Hardhat 2.30 (current).** Works with the offline compiler override. 46 contract tests and 39 deployment tests, 100% contract coverage. Remaining advisories are dev-only.
+- **Hardhat 2.30 (current).** Works with the offline compiler override. 46 contract tests and 73 deployment-related tests, 100% contract coverage. Remaining advisories are dev-only.
 - **Hardhat 3 (not adopted).** Would clear the remaining moderate items (expected, not tested). Requires an ESM configuration, a new test setup, and a new compiler integration. The offline solc override would need rewriting.
 - **Recommendation:** stay on Hardhat 2 for Phase 4 deployment. Consider Hardhat 3 after deployment, in a separate branch, only if the team wants the audit to be clean or needs its features.
 
@@ -318,10 +318,44 @@ Scope: the deployment workflow in `contracts/scripts/` and `contracts/hardhat.co
 ### 7.3 Known limits of this preparation
 
 - Deploy and verify have not been executed against Sepolia. Behaviour on a live node is untested. Phase 4B will test it with real test ETH.
-- The script tests use a local Hardhat node and fake key values. They do not check a real provider.
+- Local integration tests run the real deployment and verification workflow on the in-process Hardhat network (chain 31337). They do not test a live RPC provider, real gas, a block explorer, or Etherscan.
 - The deployed-code check compares length only. Source-level verification depends on Etherscan, which was not submitted.
 - Nothing here addresses production key management. That is out of scope for v1.
 
-### 7.4 Actions that need Phase 4B approval
+### 7.4 Safety review findings and fixes (Phase 4A gap closure)
+
+Review of the final scripts against the required checklist. Each finding was fixed in the same commit unless marked open.
+
+| # | Finding | Severity | Fix | Test |
+|---|---|---|---|---|
+| F1 | `deploy.js` obtained the signer before config validation. With an empty RPC URL, Hardhat failed with a generic `HH117` error instead of the project's message. No transaction was sent, but the order was wrong. | Low | Signer is now obtained lazily (`getSigner`) only after config and chain checks pass | "does not obtain a signer before config and chain checks pass" |
+| F2 | If the deployment record could not be written after a successful deployment, the error did not show the contract address or transaction hash. A retry could cause a second deployment. | Medium | Error now includes address and tx hash and says "do not redeploy" | Code review; write-failure path not forced in tests (see open items) |
+| F3 | The admin read-back mismatch message did not include the transaction hash. | Low | Added the transaction hash to the message | "does not write a record when admin() read-back is not the deployer" |
+| F4 | `compilerVersion` in the record came from the configured string, not from the compiled artifact. | Low | Now read from Hardhat build info (`solcVersion`) | Test asserts record value equals build info and equals `0.8.24` |
+| F5 | Verification threw when `admin()` or `isIssuer()` was called on an address with no contract. The check crashed instead of reporting FAIL. | Medium (verification output) | Reads are wrapped; a failed read is a FAIL or "could not be read" | "reports a FAIL for missing contract bytecode, without crashing" |
+| F6 | A malformed contract address in a record was passed straight to the `ethers.Contract` constructor. | Low | Address is validated first; malformed address gives a FAIL | "reports a FAIL for a malformed contract address without crashing" |
+| F7 | The deploy preview could be read as a claim about issuers. | Info | Preview states that no issuer is approved by this script | Code review |
+
+**Checked, no issue found:**
+
+- Mainnet deployment: deploy works only with network name `sepolia` (fixed in `deploy.js`) and chain ID 11155111 (checked before any transaction). Tests use injected local values only.
+- Chain-ID validation: enforced in `runDeployment` and `runVerification` before any transaction or contract read.
+- Environment loading: `.env` loads via `process.loadEnvFile`, which does not overwrite variables already set in the shell. No environment variable can change the network or chain ID.
+- Private key exposure: the preview prints the deployer address and balance only. Errors are redacted. Tests check that a malformed key is not echoed.
+- Admin assignment: `admin` is set to the deployer in the constructor. Deployment checks it by read-back. No setter exists in the ABI (tested).
+- Record overwrite: checked before deployment and again by the `wx` write flag. Tests confirm the file is unchanged and no transaction is sent.
+- Network configuration: `hardhat.config.js` defines `sepolia` with an empty URL when unset, and Hardhat is never given a fallback URL.
+- Unintended issuer authorization: no deployment or verification code calls `addIssuer`, `removeIssuer`, `issue`, or `revoke`. A source-level test checks the verification module.
+- Accidental transactions by verification: verification uses a provider only. Tests check that the block number, the deployer nonce, the record file, and issuer state are unchanged.
+
+**Open items (not fixed, accepted for Phase 4A):**
+
+- O1: `hardhat.config.js` loads `contracts/.env` on every Hardhat command, including `npx hardhat test`. Secrets are then in `process.env` for the test process. They are not printed or used. Low risk; document-only.
+- O2: The write-failure path (F2) is covered by code review, not by a forced test. Adding a test would need a file-system mock; deferred.
+- O3: The bytecode check compares length only. Full source match depends on Etherscan verification, which has not been submitted.
+- O4: Verification trusts the RPC provider's answers. Compare block numbers and the admin value with a second source before relying on a result.
+- O5: The admin-mismatch path is tested with a simulated wrong `admin()` return value, not with a real wrong deployment.
+
+### 7.5 Actions that need Phase 4B approval
 
 Creating the test wallets, funding them, placing a key in `.env`, running `deploy.js`, approving issuers, issuing or revoking test certificates, running `verify-deployment.js` against the live chain, and submitting to Etherscan. None of these has been done.
