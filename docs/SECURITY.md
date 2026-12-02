@@ -228,7 +228,7 @@ Installed versions were read from `node_modules` at commit `d31d49e`.
 
 - `DEPLOYER_PRIVATE_KEY`, `SEPOLIA_RPC_URL` (which may include an API key), and `ETHERSCAN_API_KEY` belong only in a local `.env` file.
 - `.gitignore` excludes `.env` and `.env.*` and keeps `.env.example`.
-- The `.env.example` files contain empty values only.
+- `contracts/.env.example` contains empty values only. `frontend/.env.example` contains empty values plus `NEXT_PUBLIC_CHAIN_ID=11155111`, which is a public constant and not a secret.
 - No private key, seed phrase, or API key has been created, printed, or committed.
 - `NEXT_PUBLIC_*` variables are sent to every browser. They must never hold a secret.
 
@@ -268,6 +268,9 @@ Phase 4 is blocked until the team approves Phase 3 and authorizes Sepolia work s
 | Frontend hash algorithm or byte handling errors (SR-07) | Low | Frontend | Phase 5 tests |
 | Storage spam by approved issuers (SR-08) | Low | Operational | Accepted |
 | Dev-only moderate and low advisories (section 2.4) | Moderate and Low | Dev tooling | Accepted, revisit with Hardhat 3 decision |
+| Sepolia stated end-of-life date (30 Sep 2026, Ethereum Foundation table of March 2025) has passed. Sources checked 3 Dec 2026 show Sepolia active, with a Glamsterdam activation on 6 Oct 2026, and the current ethereum.org page gives no end-of-life date. The network could still be retired. | Medium (deployment plan) | Team | **Open.** Re-check status before Phase 4B-2. Stop if retired. |
+| Faucet phishing, or an unofficial faucet asking for a seed phrase or key | High (if followed) | User | Documented. Use official faucet pages only. Never enter a seed phrase or key. |
+| A faucet pays nothing, or requires a condition not visible on the page | Low | User | Documented. Re-check each faucet before use. |
 | Forced major versions of `serialize-javascript` and `tmp` through overrides (section 2.3) | Low | Dev tooling | Accepted, re-evaluate on upstream updates |
 
 No Critical or High finding is open in the contract. No Critical or High finding is open in production dependencies.
@@ -305,7 +308,7 @@ Scope: the deployment workflow in `contracts/scripts/` and `contracts/hardhat.co
 | Wrong deployer (wrong key in `.env`) | Preview prints deployer and balance; admin read-back must match | Operator must read the preview before typing `DEPLOY` |
 | Mainnet vs Sepolia confusion | Chain ID check against 11155111; the `sepolia` network is the only deploy target; mainnet-looking RPC rejected | RPC provider could still lie about its chain; mitigated by checking the connected chain ID against the record |
 | Wrong RPC endpoint | https and public-only check; chain ID check; `verify-deployment.js` reads the same chain | Endpoint compromise could feed false reads; compare block number with a second explorer manually |
-| `.env` exposed or committed | `.env` and `.env.*` ignored in root and `contracts/.gitignore`; `.env.example` holds empty values; tracked-file scan found no key or URL with a secret | Operator may paste into chat or a screenshot; the guide forbids this |
+| `.env` exposed or committed | `.env` and `.env.*` ignored in root and `contracts/.gitignore`; `contracts/.env.example` holds empty values; tracked-file scan found no key or URL with a secret | Operator may paste into chat or a screenshot; the guide forbids this |
 | Secrets in error output | `redact()` on every error path; errors name variables, not values | Unknown error formats from third-party libraries are only partly covered; check output before sharing it |
 | Wrong contract address used by frontend | Record file is the single source; `verify-deployment.js` checks bytecode and admin at that address | Frontend `NEXT_PUBLIC_CONTRACT_ADDRESS` must be set by hand in Phase 5 |
 | Compiler settings differ from the deployed build | Compiler pinned to exact `0.8.24`; config asserts the bundled version; record stores compiler version | Only a length check of deployed code, not an exact bytecode match (immutable values differ). Full check is Etherscan verification. |
@@ -359,3 +362,30 @@ Review of the final scripts against the required checklist. Each finding was fix
 ### 7.5 Actions that need Phase 4B approval
 
 Creating the test wallets, funding them, placing a key in `.env`, running `deploy.js`, approving issuers, issuing or revoking test certificates, running `verify-deployment.js` against the live chain, and submitting to Etherscan. None of these has been done.
+
+---
+
+## 8. Wallet, secret, and environment handling (Phase 4B-1)
+
+### 8.1 Wallet separation
+
+- Wallet A (admin) deploys and approves issuers. Wallet B (issuer) issues and revokes its own certificates. They must be different addresses, and the admin should not be an issuer (D11).
+- The admin key is the highest-value secret. Its compromise lets an attacker approve issuers. Admin cannot be changed in v1 (D5), so a compromised admin key on a live network means redeploying.
+- The issuer key is lower value, but it can issue and revoke in an institution's name. Revocation is one-way (D4).
+
+### 8.2 Seed phrases and private keys
+
+- Seed phrases and private keys are never shared, pasted into chat, an online form, GitHub, or a screenshot. This applies to Claude and to the team.
+- Seed phrases are written on paper and stored offline. Not in a file, photo, note app, or this repository.
+- Testnet wallets must not hold real funds. A testnet wallet that later receives real funds is a leak risk for real money if its key is reused.
+
+### 8.3 Environment file
+
+- Secrets live only in `contracts/.env` on the operator's machine. The file is ignored by Git (`contracts/.gitignore` line 10, and the root `.gitignore`).
+- Only empty templates are tracked: `contracts/.env.example`.
+- The config check in DEPLOYMENT_GUIDE.md section 5.3 names missing or malformed variables and never prints a value.
+- Terminal commands that print secrets (`cat .env`, `printenv`, `echo $VAR`) are forbidden in the guide. Shell history and screen recordings keep them.
+
+### 8.4 Status
+
+Phase 4B-1 is documentation and checks only. No wallet was created by Claude, no key or seed phrase was requested or seen, no faucet was used, and no transaction was sent. `contracts/.env` does not exist.

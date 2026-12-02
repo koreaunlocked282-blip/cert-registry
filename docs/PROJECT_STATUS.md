@@ -1,12 +1,34 @@
 # PROJECT_STATUS
 
-Last updated: 2026-12-03 (Phase 4A: deployment preparation, gap closure)
+Last updated: 2026-12-03 (Phase 4B-1: wallet and configuration preparation)
 
 ## Current phase
 
-**Phase 4A: Deployment preparation and gap closure. Complete in code and docs. Stopped for approval.** Local integration tests cover the full deploy and verify workflow on the Hardhat network only. **No real Sepolia test has been run.** No Sepolia deployment, transaction, ETH spend, Etherscan submission, push, or GitHub repository has been created. **Phase 4B (actual Sepolia deployment) needs explicit authorization.**
+**Phase 4B-1: Wallet and configuration preparation. Documentation and checks complete. Stopped for approval.** No wallet was created by Claude, no key or seed phrase was requested or seen, no faucet was used, no `.env` was created, no transaction was sent, no ETH was spent, and nothing was submitted to Etherscan. **Phase 4B-2 (Sepolia deployment) needs explicit approval.** See DEPLOYMENT_GUIDE.md section 11 for the proposed 4B-2 and 4B-3 split.
 
-### Phase 4A status (three buckets)
+### Phase 4B-1 results
+
+| Item | Result |
+|---|---|
+| Repository audit (branch `dev/phase-2-contract`, clean, HEAD `2ce6865`) | Done. See inconsistencies below. |
+| Wallet guide (admin and issuer separation, add Sepolia, record addresses, secret handling) | Done: DEPLOYMENT_GUIDE.md sections 2 to 3 |
+| Faucet research | Done, partial: Alchemy and QuickNode pages rendered on 3 Dec 2026; Chainlink partly rendered; Google Cloud did not render. Other faucets not verified. |
+| Sepolia status check | Done: EF table of March 2025 gave an end-of-life of 30 Sep 2026. Current sources show Sepolia active. Re-check before 4B-2. |
+| Environment template | Verified, no change needed: `contracts/.env.example` has the three variable names that the code reads. |
+| Config check without `.env` | Done: prints missing-variable messages, no values |
+| Readiness checklist | Done: DEPLOYMENT_GUIDE.md section 7. Items 10 to 14 verified; items 1 to 9 are user actions. |
+| Security section | Done: SECURITY.md section 8 and new risk rows in section 6 |
+
+### Inconsistencies found in the audit (reported before changes)
+
+1. SECURITY.md said both `.env.example` files hold empty values only. `frontend/.env.example` holds the public chain ID `11155111`. Corrected.
+2. No document mentioned Sepolia's lifecycle or faucet status. Added, with sources.
+3. The gap-closure commit line in this file said "created after this document". It is `2ce6865`. Corrected below.
+4. The commit label for `2ce6865` in the request was "Phase 4A final testing". The actual subject is `test(deploy): add local deployment and verification workflow tests`. Recorded as the actual subject.
+
+### Phase 4A and 4B-1 status (buckets)
+
+Local integration tests cover the full deploy and verify workflow on the Hardhat network only. **No real Sepolia test has been run.** No Sepolia deployment, transaction, ETH spend, Etherscan submission, push, or GitHub repository has been created.
 
 | Bucket | Items |
 |---|---|
@@ -23,7 +45,8 @@ Last updated: 2026-12-03 (Phase 4A: deployment preparation, gap closure)
 | Phase 2 commit (unchanged) | `d31d49e43397be48374674a178138674c71c9868` |
 | Phase 3 commit | `c144469` (docs), `6eed3ab` (SR-01 test and docs) |
 | Phase 4A commit | `e1666c0` (`feat(deploy): prepare secure Sepolia deployment workflow`) |
-| Gap-closure commit | Created after this document was written; see the final report. Separate from `e1666c0`. |
+| Gap-closure commit | `2ce6865` (`test(deploy): add local deployment and verification workflow tests`) |
+| Phase 4B-1 commit | Created after the checks in this step pass. See the final report. |
 | Pushed | No |
 | `main` | Untouched. Not created by this work. |
 | GitHub repository | Not created |

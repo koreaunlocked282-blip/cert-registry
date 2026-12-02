@@ -1,86 +1,219 @@
 # Deployment Guide: Sepolia Testnet
 
-**Status of this guide (Phase 4A):** the procedure is written and the scripts are prepared. **Nothing in this guide has been run.** No Sepolia deployment, transaction, faucet request, wallet creation, or Etherscan submission has happened. Each step marked **[Phase 4B]** needs explicit approval first.
+**Status of this guide (Phase 4B-1, wallet and configuration preparation):** written and checked against the repository. **No Sepolia deployment, transaction, faucet request, wallet creation, funding, or Etherscan submission has happened.** Each step marked **[user action]** is yours to do. Each step marked **[Phase 4B-2]** or **[Phase 4B-3]** needs explicit approval first (section 11).
 
-Deployment is for the **Sepolia testnet only** (chain ID 11155111). Sepolia uses test ETH that has no monetary value.
+Deployment is for the **Sepolia testnet only** (chain ID 11155111). Sepolia test ETH has no monetary value.
 
 ---
 
 ## 1. Non-negotiable rules
 
-1. **Never use real ETH.** Use Sepolia test ETH only. If a wallet holds real funds, do not use it here.
+1. **Never use real ETH.** Use Sepolia test ETH only. If a wallet holds real funds, do not use it for this project.
 2. **Two separate test wallets:**
-   - **Admin (deployer) wallet.** It deploys the contract, and its address becomes the immutable `admin`. It approves and removes issuers.
-   - **Issuer wallet.** It registers certificate hashes after the admin approves it.
-   - Keep them separate. The admin should not also be an issuer. If it is, one key controls both roles (SECURITY.md SR-05, D11).
-3. **Never share a private key or seed phrase.** Do not paste either into chat, an issue, a commit, a screenshot, or a shared document. The team, and Claude, will never ask for them.
+   - **Wallet A, Admin (deployer).** Deploys the contract. Its address becomes the immutable `admin`. It alone approves and removes issuers. It is not used for ordinary issuing.
+   - **Wallet B, Issuer.** Used by an institution to register certificate hashes. It can revoke only certificates it originally issued. The admin must approve it first.
+   - Keep them separate. If the admin is also an issuer, one key controls both roles (SECURITY.md SR-05, D11).
+3. **Never share a private key or seed phrase.** Do not paste either into chat, an online form, an issue, a commit, a screenshot, or a shared document. Claude and the team will never ask for them.
 4. **Never display a private key.** The scripts show only addresses and balances. Error output names the variable, not its value.
-5. **No fake addresses.** Every address in the record file comes from a real transaction receipt, not from this guide.
+5. **No fake addresses.** Every address in the deployment record comes from a real transaction receipt.
 
 ---
 
-## 2. Create the test wallets [Phase 4B, user action]
+## 2. Why the wallets are separate
 
-Use any wallet you already trust for test networks, or create a new one in a wallet app.
+| | Wallet A (Admin) | Wallet B (Issuer) |
+|---|---|---|
+| Purpose | Deploy the contract, approve and remove issuers | Register certificate hashes, revoke own certificates |
+| Holds the power to | Authorise who may issue | Issue and revoke certificates it created |
+| If its key leaks | An attacker can approve their own issuer. Admin cannot be changed later (D5). | An attacker can issue certificates in that institution's name, and revoke that institution's certificates. Revocation is one-way (D4), so the damage cannot be undone on-chain. Removing the issuer stops new issuance only (SECURITY.md SR-03). |
+| Daily use | Rarely, only to approve or remove issuers | Often, for each certificate |
 
-1. Create **two** wallets. Write the seed phrase on paper, offline. Do not store it in a file in this repository.
-2. Copy only the **public addresses** (they start with `0x`). Keep the private keys in the wallet app.
-3. Label them clearly: "CertRegistry Sepolia ADMIN" and "CertRegistry Sepolia ISSUER".
-4. Export the **admin** private key only when you fill `contracts/.env` (section 4). Do not export the issuer key unless the team needs it for Phase 4B tests.
+Frequent use raises the chance of a mistake or a phishing signature. Keeping admin use rare and separate limits the damage if an issuer key is lost. This is why the deployment script does **not** approve any issuer, and why the admin is not an issuer by default (D11).
 
-## 3. Get Sepolia test ETH [Phase 4B, user action]
+---
 
-1. Use a Sepolia faucet. Open it from an official source (your wallet app's documentation or a known developer page), not from a search result link. Faucets change and some are unreliable.
-2. Send test ETH to the **admin** address. A small amount is enough for a few transactions. The issuer wallet needs a little for its own transactions.
-3. Check the balance before you deploy. `deploy.js` shows the deployer balance in its preview and stops if it is 0. You can also check the address on a Sepolia block explorer.
+## 3. Wallet setup [user action, before Phase 4B-2]
 
-## 4. Local configuration
+### 3.1 Choose a reputable wallet app
 
-1. Copy the template on your own machine:
+Use a well-known browser or mobile wallet with a good track record, for example MetaMask. Install it **only** from the wallet's official website or its official browser-store listing. Check the web address yourself. Do not follow a link from an email, a chat message, or an ad.
+
+### 3.2 Create two wallets
+
+Create two separate accounts (or two separate wallets, depending on the app):
+
+1. **Wallet A, Admin.** Name it "CertRegistry Sepolia ADMIN".
+2. **Wallet B, Issuer.** Name it "CertRegistry Sepolia ISSUER".
+
+For each wallet, the app creates a seed phrase (12 or 24 words). Write it on paper, offline, and store the paper somewhere safe. Never store the seed phrase in a file, a photo, a note app, or this repository.
+
+### 3.3 Add the Sepolia test network
+
+Most wallet apps hide test networks by default. In MetaMask, open the network menu, turn on the option that shows test networks, and select **Sepolia**. Then check the network details:
+
+- Network name: Sepolia
+- Chain ID: **11155111**
+- Currency symbol: ETH (test ETH, no real value)
+
+If your wallet asks you to add a network manually, use only the chain ID 11155111 and an official RPC endpoint from your RPC provider. Do not add a network with an unknown RPC URL.
+
+### 3.4 Record the public addresses
+
+1. Copy only the **public addresses** (they start with `0x` and are 42 characters long).
+2. Save them in a local note on your own machine, labelled "Admin" and "Issuer". Do not put them in this repository unless the team agrees.
+3. Check each address by comparing the first and last few characters in the wallet app with the copy you saved.
+
+You do not need the private keys for the addresses. The admin private key is needed only for the local `.env` file (section 5).
+
+---
+
+## 4. Sepolia test ETH [user action, before Phase 4B-2]
+
+Test ETH comes from a **faucet**: a free service that sends a small amount to your address. It is not bought, and it has no value. Do not buy Sepolia ETH, and do not use real ETH for this project.
+
+### 4.1 Faucet status (checked 3 December 2026)
+
+The table below records what was checked on 3 December 2026. Faucets change often. Re-check each one on its own page before you rely on it.
+
+| Faucet | Official URL | Drip (as stated on the page) | Cooldown | Requirements on the page | Checked |
+|---|---|---|---|---|---|
+| Alchemy | https://www.alchemy.com/faucets/ethereum-sepolia | 0.1 ETH | One request per address every 24 hours | No Alchemy account required. Wallet must hold at least 0.001 ETH on Ethereum mainnet and have some mainnet activity. Existing test balance must be low. | Page rendered, 3 Dec 2026 |
+| QuickNode | https://faucet.quicknode.com/ethereum/sepolia | Shown after you enter an address | One per network every 12 hours | Wallet address or wallet connection with verification. A small mainnet balance is required. An X post is optional and doubles the drip. No account for the base drip. | Page rendered, 3 Dec 2026 |
+| Chainlink | https://faucets.chain.link/sepolia | 0.5 ETH (plus 25 LINK) | Not stated | Wallet connection required (MetaMask, WalletConnect, or Coinbase Wallet). Social login and mainnet balance not mentioned. | Partly rendered, 3 Dec 2026 |
+| Google Cloud Web3 | https://cloud.google.com/application/web3/faucet/ethereum/sepolia | Not confirmed | Not confirmed | Sign-in link present; requirements not confirmed | **Not confirmed. Page did not render in the check.** |
+| Other faucets listed by ethereum.org | https://ethereum.org/developers/docs/networks/ (lists 10) | Not checked | Not checked | Not checked | **Not checked individually.** |
+
+What this table does not show:
+
+- It does not show that a faucet will pay out when you request it. A page that loads is not proof that the faucet has funds.
+- Some faucets require social login or a social post. The table records what each page states, not what it will ask you on the day.
+- An eco.com article (dated 14 October 2026) listed a Coinbase CDP faucet and a pk910 PoW faucet. I did not verify those pages, so they are not in the table.
+
+**Always check the official page yourself before you request funds.** Do not trust a faucet link from a message, an ad, or a search result that is not the official site.
+
+### 4.2 Sepolia status: read before Phase 4B-2
+
+- In March 2025 the Ethereum Foundation published a testnet table. It gave Sepolia an "expected end of life" of **30 September 2026** (blog.ethereum.org, 18 March 2025).
+- The current ethereum.org networks page (checked 3 December 2026) names Sepolia as "the recommended default testnet for application development" and gives **no end-of-life date** for it.
+- The Foundation's blog also reports that the Glamsterdam upgrade activated on Sepolia on **6 October 2026** (blog.ethereum.org, 16 October 2026).
+
+So the network is active based on these sources, but the date printed in 2025 has passed. Before Phase 4B-2 I will re-check the network's status and the faucets again. If Sepolia has been retired, the deployment plan must be revised and approved again. Phase 4B-2 must not start on a retired network.
+
+### 4.3 How much to request
+
+- Admin wallet: a small amount, enough for a few transactions (the deployment and a few approvals). The deploy script shows the balance and stops if it is zero.
+- Issuer wallet: a small amount, only if the issuer will send transactions in Phase 4B-3.
+
+---
+
+## 5. Local environment file [user action]
+
+### 5.1 What you must obtain
+
+| Variable | What it is | Where it comes from | Secret? |
+|---|---|---|---|
+| `SEPOLIA_RPC_URL` | An https Sepolia endpoint | An RPC provider you sign up with (for example Alchemy, QuickNode, or Infura). You copy the endpoint URL from your provider's dashboard. | **Yes.** The URL usually contains your API key. |
+| `DEPLOYER_PRIVATE_KEY` | The **admin** test wallet's private key (`0x` plus 64 hex characters) | Your wallet app: account details, then export the private key. Do this only on your own machine. | **Yes. Highest sensitivity.** |
+| `ETHERSCAN_API_KEY` | Etherscan API key | Your account at etherscan.io, in the API settings. Needed only for verification (Phase 4B-3). | **Yes.** |
+
+The variable names above match the code. They were checked against `contracts/scripts/lib/config.js`, `contracts/hardhat.config.js`, and the deployment scripts. There are no other variables for Sepolia.
+
+### 5.2 Where to put them
+
+1. On your own machine, in the repository folder:
 
    ```bash
    cd contracts
    cp .env.example .env
    ```
 
-2. Edit `contracts/.env` and fill in:
-   - `SEPOLIA_RPC_URL`: a public https Sepolia endpoint from an RPC provider you have an account with. It usually contains your API key, so treat the whole URL as a secret.
-   - `DEPLOYER_PRIVATE_KEY`: the admin test wallet's private key (`0x` plus 64 hex characters).
-   - `ETHERSCAN_API_KEY`: needed only for verification (section 8).
-3. Confirm Git ignores it:
+2. Open `contracts/.env` in a plain text editor and paste the three values after the `=` signs. Do not add spaces, quotes, or comments on the same line.
+3. Save the file. Do not copy it anywhere else, and do not attach it to any message.
 
-   ```bash
-   git check-ignore -v contracts/.env   # must print a matching rule
-   git status --short                    # must NOT list contracts/.env
-   ```
+`contracts/.env.example` contains empty values only. It is safe to commit. `contracts/.env` is ignored by Git (section 5.4).
 
-The scripts reject a missing or malformed value, a plain `http` URL, a `localhost` URL, and a URL that looks like mainnet. They never print the values.
+### 5.3 How to check that the configuration is loaded, without showing values
 
-## 5. Dry run without a transaction
-
-These commands send nothing. They stop before any transaction.
+Run this from the `contracts` folder. It loads `.env` if it exists, checks the variables, and prints only the names of problems. It sends no transaction and does not contact any network.
 
 ```bash
-cd contracts
+node -e 'const fs=require("fs");if(fs.existsSync(".env"))process.loadEnvFile(".env");const c=require("./scripts/lib/config");try{c.loadDeployConfig(process.env,{needPrivateKey:true});console.log("config OK (values not shown)")}catch(e){console.log(e.message)}'
+```
+
+Expected results:
+
+- Before you create `.env`: two lines, one saying `SEPOLIA_RPC_URL is missing` and one saying `DEPLOYER_PRIVATE_KEY is missing`.
+- After you fill it in correctly: `config OK (values not shown)`.
+- A malformed value gives a message naming the variable, never its value.
+
+If you see a value printed in any output, stop, clear the terminal, and do not share the output.
+
+### 5.4 Confirm Git ignores the file
+
+```bash
+git check-ignore -v contracts/.env   # must print a rule that matches contracts/.env
+git status --short                    # must NOT list contracts/.env
+```
+
+### 5.5 Avoid exposing secrets in terminal output
+
+- Do not run `cat contracts/.env`, `echo $DEPLOYER_PRIVATE_KEY`, or `printenv`. They print the secret into the terminal, its history, and any screen recording.
+- Do not paste terminal output into chat or a ticket without checking it first. Error messages from the scripts are redacted, but other tools may not be.
+- Do not commit the `.env` file. Check `git status` before each commit.
+
+---
+
+## 6. Local checks that send nothing
+
+These commands do not send a transaction. Run them from `contracts`.
+
+```bash
 npm test                                                     # all tests, local network only
 npx hardhat run scripts/deploy.js --network hardhat          # must refuse: not sepolia
 npx hardhat run scripts/deploy.js --network sepolia          # without .env: stops with a message
 ```
 
-### 5.1 Test layers: what has been tested, and where
+### 6.1 Test layers: what has been tested, and where
 
 | Layer | What it covers | Network | Status |
 |---|---|---|---|
 | Config and safety unit tests (`test/deployment.test.js`) | RPC URL, key and API key format, chain ID rules, redaction, record handling | None (pure functions) | Done, passing |
 | Local deployment integration (`test/deployment-workflow.test.js`) | The full deploy workflow with the real `CertificateRegistry`: config check, chain check, deployment, admin read-back, bytecode, metadata fields, no overwrite, abort paths, admin-mismatch path | **Hardhat in-process network only** (chain 31337), Hardhat's own accounts, no real key | Done, passing |
 | Local verification tests (`test/verification-workflow.test.js`) | Read-only checks: chain ID, bytecode, admin, metadata, wrong address, issuer status, no state change | **Hardhat in-process network only** | Done, passing |
-| **Real Sepolia test** | Deployment, RPC behaviour, gas, block explorer, verification on Etherscan | **Sepolia testnet** | **NOT DONE. Requires Phase 4B approval.** |
+| **Real Sepolia test** | Deployment, RPC behaviour, gas, block explorer, verification on Etherscan | **Sepolia testnet** | **NOT DONE. Requires Phase 4B-2 approval.** |
 
-The local tests use the production workflow code (`scripts/lib/deployment.js`, `scripts/lib/verification.js`). The only difference from production is the injected target (local chain 31337 instead of Sepolia 11155111) and the injected signer (a Hardhat account instead of a key from `.env`). The production entry points (`scripts/deploy.js`, `scripts/verify-deployment.js`) still hardcode Sepolia and chain 11155111. A test checks that they do.
+The local tests use the production workflow code (`scripts/lib/deployment.js`, `scripts/lib/verification.js`). The differences from production are the injected target (local chain 31337 instead of Sepolia 11155111) and the injected signer (a Hardhat account instead of a key from `.env`). The production entry points (`scripts/deploy.js`, `scripts/verify-deployment.js`) still hardcode Sepolia and chain 11155111. A test checks that they do.
 
-Passing local tests do **not** prove that a Sepolia deployment works. They do not test a live RPC provider, real gas prices, the block explorer, or Etherscan.
+Passing local tests do **not** prove that a Sepolia deployment works.
 
-## 6. Deploy [Phase 4B, requires approval]
+---
+
+## 7. Pre-deployment readiness checklist
+
+Tick an item only when you have verified it. The status column shows what was verified in the repository on 3 December 2026. Items marked "user" are yours to complete.
+
+| # | Item | Owner | Status | Evidence or how to verify |
+|---|---|---|---|---|
+| 1 | Admin wallet created | User | [ ] | Wallet app shows Wallet A |
+| 2 | Issuer wallet created | User | [ ] | Wallet app shows Wallet B |
+| 3 | Admin and Issuer addresses recorded locally | User | [ ] | Your local note, checked character by character |
+| 4 | Wallet separation confirmed (admin address is not the issuer address) | User | [ ] | The two addresses differ. Compare them. |
+| 5 | Sepolia network selected in the wallet app | User | [ ] | Wallet shows Sepolia, chain ID 11155111 |
+| 6 | Admin wallet funded with Sepolia test ETH | User | [ ] | Balance shown in wallet, and the deploy preview (Phase 4B-2) |
+| 7 | Issuer wallet funded if needed for Phase 4B-3 | User | [ ] | Balance shown in wallet |
+| 8 | RPC provider configured | User | [ ] | `SEPOLIA_RPC_URL` set in `.env` (section 5.3 shows `config OK`) |
+| 9 | Environment variables configured locally | User | [ ] | Section 5.3 shows `config OK (values not shown)`. **Verified now: `contracts/.env` does not exist yet.** |
+| 10 | `.env` confirmed ignored by Git | Verified | [x] | `git check-ignore -v contracts/.env` returns `contracts/.gitignore:10` (`.env`). Re-run after you create `.env`. |
+| 11 | No secret committed | Verified | [x] | Scan of tracked and staged files found no private key, API key, or RPC URL with a secret. Re-run before every commit. |
+| 12 | Deployment script reviewed | Verified | [x] | Reviewed in Phase 4A gap closure (SECURITY.md section 7.4). You should read `scripts/deploy.js` once yourself before 4B-2. |
+| 13 | Deployment record path checked | Verified | [x] | Path resolves to `contracts/deployments/sepolia.json`. The folder does not exist yet, so no record exists. |
+| 14 | Deployment authorization still pending | Verified | [x] | No approval for Phase 4B-2 has been given. |
+
+Items 1 to 9 are yours. Do not tick them on someone else's behalf.
+
+---
+
+## 8. Deploy [Phase 4B-2, requires explicit approval]
 
 ```bash
 cd contracts
@@ -97,20 +230,22 @@ The script does this in order:
 6. Asks you to type `DEPLOY`. Anything else aborts. Non-interactive runs abort.
 7. Deploys `CertificateRegistry`. The deployer becomes `admin`.
 8. Reads `admin()` back. If it is not the deployer, it writes no record.
-9. Writes `contracts/deployments/sepolia.json` with: network, chain ID, contract address, admin, transaction hash, block number, compiler version, and timestamp. The file holds public data only. It is never overwritten.
+9. Writes `contracts/deployments/sepolia.json` with the network, chain ID, contract address, admin, transaction hash, block number, compiler version, and timestamp. The file holds public data only. It is never overwritten.
 
-**Check the preview carefully** before you type `DEPLOY`. The deployer address must be your admin test wallet. The chain ID must be 11155111. A deployment is permanent. A wrong admin cannot be changed later (D5).
+**Check the preview carefully** before you type `DEPLOY`. The deployer address must be your admin wallet. The chain ID must be 11155111. A deployment is permanent, and a wrong admin cannot be changed later (D5).
 
-No issuer is approved by the deploy script. Approve issuers separately (section 7).
+No issuer is approved by the deploy script.
 
-## 7. Approve issuers and run the test lifecycle [Phase 4B, requires approval]
+---
 
-Approvals and revocations are real transactions. Do them one at a time, from the admin wallet, after the deployment record is reviewed.
+## 9. Approve issuers and run the test lifecycle [Phase 4B-3, requires explicit approval]
 
-1. Approve the issuer address with `addIssuer(address)` from the admin wallet.
+Approvals and revocations are real transactions. Do them one at a time, after the deployment record is reviewed.
+
+1. From the admin wallet, approve the issuer address with `addIssuer(address)`.
 2. From the issuer wallet, register a test hash with `issue(bytes32)`.
 3. Check the result with `verify(bytes32)`. Expected status: `Valid`.
-4. Revoke with `revoke(bytes32)` from the same issuer wallet. Expected status: `Revoked`.
+4. From the same issuer wallet, revoke with `revoke(bytes32)`. Expected status: `Revoked`.
 
 Run the read-only check at any time:
 
@@ -121,7 +256,9 @@ npm run verify:deployment
 
 It checks, without sending a transaction: the chain ID, the bytecode at the recorded address, that `admin()` equals the recorded admin, and whether the admin is an issuer (informational).
 
-## 8. Etherscan verification [Phase 4B, requires approval, NOT submitted in Phase 4A]
+---
+
+## 10. Etherscan verification [Phase 4B-3, requires explicit approval, NOT submitted]
 
 Verification publishes the source code so anyone can read the contract on Sepolia Etherscan. It uses the same compiler (0.8.24) and optimizer settings (runs 200, cancun EVM).
 
@@ -132,35 +269,45 @@ npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
 
 `CertificateRegistry` has no constructor arguments, so none are passed. The address comes from `contracts/deployments/sepolia.json`. `ETHERSCAN_API_KEY` must be set in `.env`. The command is documented here only. It has not been run.
 
-## 9. Record the result
+---
 
-After a successful deployment, review `contracts/deployments/sepolia.json` and check the address and transaction hash on a Sepolia block explorer. Commit the record only after the team confirms it. It holds public data, but it is still a deliberate step. The `.env` file is never committed.
+## 11. Phase split and what remains
 
-## 10. Troubleshooting
+| Phase | Work | Status | Needs |
+|---|---|---|---|
+| 4A | Scripts, tests, local workflow, deployment security review | **Done** (commits `e1666c0`, `2ce6865`) | Nothing |
+| 4B-1 | Wallet guide, faucet status, environment guide, readiness checklist, docs | **Done in this step** (documentation only; no transaction) | Your review |
+| 4B-2 | Create wallets, fund admin, configure `.env`, re-check Sepolia status, run `deploy:sepolia` and `verify:deployment` on Sepolia, record the result | **Not started** | Your explicit approval, and the user actions in section 7 |
+| 4B-3 | Approve one issuer, run the issue, verify, revoke test, submit Etherscan verification | **Not started** | Your explicit approval after 4B-2 |
+
+The 4B-2 and 4B-3 split is a proposal. The request did not define these phases. Confirm or change it before approval.
+
+---
+
+## 12. Troubleshooting
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| `SEPOLIA_RPC_URL is missing` | `.env` not created or empty | Fill `contracts/.env` (section 4) |
-| `DEPLOYER_PRIVATE_KEY is malformed` | Missing `0x`, wrong length, or copy error | Re-copy the key from the wallet app. The value is not printed. |
-| `Wrong network: chain ID ... is not Sepolia` | RPC points to another chain | Use a Sepolia endpoint. Do not change the check. |
-| `Deployer balance is 0` | Faucet not yet used | Fund the admin address (section 3) |
+| `SEPOLIA_RPC_URL is missing` | `.env` not created or empty | Fill `contracts/.env` (section 5) |
+| `DEPLOYER_PRIVATE_KEY is malformed` | Missing `0x`, wrong length, or a copy error | Copy the key again from the wallet app. The value is not printed. |
+| `Wrong network: chain ID ... is not Sepolia` | The RPC points to another chain | Use a Sepolia endpoint. Do not change the check. |
+| `Deployer balance is 0` | Faucet not yet used, or the faucet did not pay | Request from an official faucet (section 4), then re-check |
 | `A Sepolia deployment record already exists` | A deployment was already recorded | Read the record. To deploy again, move the file aside manually. Do not delete it silently. |
 | `admin() read-back is ...` | Unexpected deployer | Stop. Investigate. No record was written. |
+| Faucet page loads but no funds arrive | The faucet is empty, or it needs a condition you did not meet | Try another official faucet. Do not use an unofficial site. |
 
 Error messages are redacted. If you share an error with the team, check it first.
 
 ---
 
-## Summary of what is done and what is not
+## Summary
 
 | Item | State |
 |---|---|
-| Deploy, verify, and config scripts written | Done (Phase 4A) |
-| Config and safety unit tests (39) | Done, passing |
-| Local deployment integration tests (local Hardhat network only) | Done, passing (gap closure) |
-| Local verification tests (local Hardhat network only) | Done, passing (gap closure) |
-| Total automated tests | 119 passing (46 contract, 73 deployment and verification) |
-| Wallets, faucet, `.env` | **Pending, user action (Phase 4B)** |
-| Sepolia deployment | **Not done. Needs approval.** |
-| Issuer approval, test issue and revoke on Sepolia | **Not done. Needs approval.** |
-| Etherscan verification | **Documented, not submitted.** Needs approval. |
+| Deploy, verify, and config scripts | Done (Phase 4A) |
+| Automated tests | 119 passing (46 contract, 73 deployment-related, all local) |
+| Wallet and faucet guide | Done (Phase 4B-1). Wallets themselves: **user action, not done.** |
+| Environment template | Done. `contracts/.env` not created. |
+| Sepolia deployment | **Not done. Needs Phase 4B-2 approval.** |
+| Issuer approval, test issue and revoke on Sepolia | **Not done. Needs Phase 4B-3 approval.** |
+| Etherscan verification | **Documented, not submitted.** |
