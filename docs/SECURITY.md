@@ -408,6 +408,15 @@ Phase 4B-1 is documentation and checks only. No wallet was created by Claude, no
 - The gas estimate and fee data come from the RPC provider. A provider that returns wrong values could mislead the estimate. The chain ID check, the on-chain `admin()` read-back, and Etherscan source verification still apply.
 - The development-only advisories listed in section 2.4 are unchanged by this phase.
 
+### 9.3 No-account workflow (added with the minimum-setup change)
+
+| Item | Control | Trade-off |
+|---|---|---|
+| Sepolia RPC | Public PublicNode endpoint, checked by `npm run rpc:check`, which sends only `eth_chainId` and `eth_blockNumber` and prints only the host. Tests in `test/rpc-check.test.js`. | The public endpoint sees your IP address and requests. It is rate limited and can go down, and the check can only confirm it at the moment you run it. Use a provider endpoint only if the check fails. |
+| Verification | With no `ETHERSCAN_API_KEY`, Etherscan is disabled and Sourcify is used. Selection is tested in `test/verification-services.test.js`. | Sourcify publishes the source code. The source contains no secrets, but it is public. The Sourcify record may not show on Etherscan. |
+| Deployment | Does not read `ETHERSCAN_API_KEY`. | Deployment still needs `DEPLOYER_PRIVATE_KEY` and the RPC URL. |
+| Faucet | The docs name a no-account, no-mainnet faucet first (pk910 PoW). QuickNode's Ethereum Sepolia page requires a small mainnet balance, so it is only a fallback. | Faucet pages change, and their amounts and rules can change with them. Re-check the official page before use. |
+
 ## Frontend findings (Phase 8)
 
 Scope: the `frontend/` Next.js application as built on the `dev/phase-2-contract` branch. The contract is unchanged.

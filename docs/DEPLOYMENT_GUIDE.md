@@ -77,6 +77,7 @@ The table below records what was checked on 3 December 2026. Faucets change ofte
 
 | Faucet | Official URL | Drip (as stated on the page) | Cooldown | Requirements on the page | Checked |
 |---|---|---|---|---|---|
+| pk910 PoW Sepolia faucet (**first choice for a new wallet**) | https://sepolia-faucet.pk910.de | Not stated on the page. You mine (proof of work) in the browser, then claim. | Not stated on the page | Enter your ETH address and start mining. No account or login mentioned. No mainnet balance mentioned. | Page fetched, 3 Dec 2026 |
 | Alchemy | https://www.alchemy.com/faucets/ethereum-sepolia | 0.1 ETH | One request per address every 24 hours | No Alchemy account required. Wallet must hold at least 0.001 ETH on Ethereum mainnet and have some mainnet activity. Existing test balance must be low. | Page rendered, 3 Dec 2026 |
 | QuickNode | https://faucet.quicknode.com/ethereum/sepolia | Shown after you enter an address | One per network every 12 hours | Wallet address or wallet connection with verification. A small mainnet balance is required. An X post is optional and doubles the drip. No account for the base drip. | Page rendered, 3 Dec 2026 |
 | Chainlink | https://faucets.chain.link/sepolia | 0.5 ETH (plus 25 LINK) | Not stated | Wallet connection required (MetaMask, WalletConnect, or Coinbase Wallet). Social login and mainnet balance not mentioned. | Partly rendered, 3 Dec 2026 |
@@ -87,7 +88,8 @@ What this table does not show:
 
 - It does not show that a faucet will pay out when you request it. A page that loads is not proof that the faucet has funds.
 - Some faucets require social login or a social post. The table records what each page states, not what it will ask you on the day.
-- An eco.com article (dated 14 October 2026) listed a Coinbase CDP faucet and a pk910 PoW faucet. I did not verify those pages, so they are not in the table.
+- An eco.com article (dated 14 October 2026) listed a Coinbase CDP faucet. I did not verify that page, so it is not in the table. The pk910 PoW faucet is now in the table because its official page was fetched on 3 December 2026.
+- QuickNode's pages differ by network. Its pages for some other chains say no mainnet balance is needed for the base drip. Its **Ethereum Sepolia** page says a small mainnet balance **is** required. Use the Ethereum Sepolia page as the rule for this project.
 
 **Always check the official page yourself before you request funds.** Do not trust a faucet link from a message, an ad, or a search result that is not the official site.
 
@@ -104,6 +106,16 @@ So the network is active based on these sources, but the date printed in 2025 ha
 - Admin wallet: a small amount, enough for a few transactions (the deployment and a few approvals). The deploy script shows the balance and stops if it is zero.
 - Issuer wallet: a small amount, only if the issuer will send transactions in Phase 4B-3.
 
+### 4.4 Funding order with no account and no mainnet balance
+
+Use these steps in order. Stop at the first one that pays out.
+
+1. **pk910 PoW Sepolia faucet** (https://sepolia-faucet.pk910.de). Open the official page yourself, paste the **Admin** wallet's public address, and mine until you have enough. Its page states no account and no mainnet balance. Confirm this on the page when you use it, because the page does not state an amount.
+2. **QuickNode Sepolia faucet** (https://faucet.quicknode.com/ethereum/sepolia). Fallback only. Its Ethereum Sepolia page says a small mainnet balance is required on the claiming wallet. A brand-new wallet will not pass this check. Use it only if you already hold a small amount of ETH on Ethereum mainnet, which is your decision and not part of this project.
+3. Any other faucet. Check its official page first, and do not use an unofficial site.
+
+Do not buy Sepolia ETH. Do not send real (mainnet) ETH to the test wallet just to pass a faucet check. Keep the admin test wallet free of real funds.
+
 ---
 
 ## 5. Local environment file [user action]
@@ -112,9 +124,9 @@ So the network is active based on these sources, but the date printed in 2025 ha
 
 | Variable | What it is | Where it comes from | Secret? |
 |---|---|---|---|
-| `SEPOLIA_RPC_URL` | An https Sepolia endpoint | An RPC provider you sign up with (for example Alchemy, QuickNode, or Infura). You copy the endpoint URL from your provider's dashboard. | **Yes.** The URL usually contains your API key. |
+| `SEPOLIA_RPC_URL` | An https Sepolia endpoint | **No-account option:** the public PublicNode endpoint `https://ethereum-sepolia-rpc.publicnode.com` (no key in the URL). Check it with `npm run rpc:check`. **Provider option:** a dashboard URL from a provider you sign up with, if the public endpoint fails the check. | **Low.** A public endpoint has no key. **Yes** for a provider URL, which usually contains your API key. |
 | `DEPLOYER_PRIVATE_KEY` | The **admin** test wallet's private key (`0x` plus 64 hex characters) | Your wallet app: account details, then export the private key. Do this only on your own machine. | **Yes. Highest sensitivity.** |
-| `ETHERSCAN_API_KEY` | Etherscan API key | Your account at etherscan.io, in the API settings. Needed only for verification (Phase 4B-3). | **Yes.** |
+| `ETHERSCAN_API_KEY` | Etherscan API key | **Optional.** Leave it empty for the no-account path: verification then uses Sourcify (section 10.1). Set it only if you choose Etherscan verification and have an account. Deployment never needs it. | **Yes, if set.** |
 
 The variable names above match the code. They were checked against `contracts/scripts/lib/config.js`, `contracts/hardhat.config.js`, and the deployment scripts. There are no other variables for Sepolia.
 
@@ -308,18 +320,37 @@ It checks, without sending a transaction: the chain ID, the bytecode at the reco
 
 ---
 
-## 10. Etherscan verification [Phase 4B-3, requires explicit approval, NOT submitted]
+## 10. Contract verification [Phase 4B-3, requires explicit approval, NOT submitted]
 
-Verification publishes the source code so anyone can read the contract on Sepolia Etherscan. It uses the same compiler (0.8.24) and optimizer settings (runs 200, cancun EVM).
+Verification publishes the source code so anyone can read the contract. It uses the same compiler (0.8.24) and optimizer settings (runs 200, cancun EVM). Verification never needs a private key, and the source it publishes contains no secrets.
 
 ```bash
 cd contracts
 npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
 ```
 
-`CertificateRegistry` has no constructor arguments, so none are passed. The address comes from `contracts/deployments/sepolia.json`. `ETHERSCAN_API_KEY` must be set in `.env`. The command is documented here only. It has not been run.
+`CertificateRegistry` has no constructor arguments, so none are passed. The address comes from `contracts/deployments/sepolia.json`. The command is documented here only. It has not been run.
 
-If `ETHERSCAN_API_KEY` is missing, empty, or malformed, the command stops before any request is sent. The message names the variable and does not print its value: `Etherscan verification stopped. No verification request was sent. The deployment itself is unaffected.` The guard is a Hardhat hook in `contracts/hardhat.config.js`, and it applies only to verification.
+Which service runs depends on `ETHERSCAN_API_KEY`. The choice is made in `contracts/scripts/lib/config.js` (`resolveVerificationServices`):
+
+| `ETHERSCAN_API_KEY` in `.env` | Service used | Account needed |
+|---|---|---|
+| Empty or not set (recommended for the no-account path) | **Sourcify only** | None |
+| Set to a valid key | Etherscan only | Etherscan account |
+
+If the key is set but malformed, Etherscan stays selected and the command stops before any request is sent. The message names the variable and does not print its value: `Etherscan verification stopped. No verification request was sent. The deployment itself is unaffected.` The guard is a Hardhat hook in `contracts/hardhat.config.js`, and it applies only to verification.
+
+### 10.1 Sourcify verification (no account, no key)
+
+1. Leave `ETHERSCAN_API_KEY` empty in `contracts/.env`.
+2. Run the command in section 10. With no key set, Etherscan is disabled in the config, so only the Sourcify step runs.
+3. When it succeeds, check the contract on the Sourcify repository yourself, at the address and chain 11155111. This step has not been run live, so the exact output is unverified.
+
+Limits to know before you use it:
+
+- Sourcify is a separate public registry. Its page for this contract may not show up on Etherscan. Etherscan's source tab is a different record.
+- Sourcify must support chain 11155111. The plugin reports an error if it does not. Confirm on the day.
+- The verification step only applies when the contract is deployed on Sepolia and the address is in `contracts/deployments/sepolia.json`. It does not touch the deployer key.
 
 ---
 

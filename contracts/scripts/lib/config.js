@@ -95,6 +95,25 @@ function assertEtherscanVerificationKey(apiKey) {
 }
 
 /**
+ * Chooses which verification services `hardhat verify` may use. Pure, no network, no logging.
+ *
+ * - ETHERSCAN_API_KEY empty or unset: Etherscan is disabled and Sourcify is enabled.
+ *   Sourcify needs no account and no API key, so verification works without any sign-up.
+ * - ETHERSCAN_API_KEY set (valid or not): Etherscan stays enabled and Sourcify is disabled.
+ *   A malformed key is not silently replaced by Sourcify. The Etherscan guard in
+ *   hardhat.config.js reports it instead, so the problem is visible.
+ *
+ * Deployment does not call this. Only verification does.
+ *
+ * @param {unknown} apiKey  the value of ETHERSCAN_API_KEY (never printed)
+ * @returns {{etherscanEnabled: boolean, sourcifyEnabled: boolean}}
+ */
+function resolveVerificationServices(apiKey) {
+  const keyPresent = typeof apiKey === "string" && apiKey.length > 0;
+  return { etherscanEnabled: keyPresent, sourcifyEnabled: !keyPresent };
+}
+
+/**
  * Reads and validates deployment configuration from an env-like object.
  *
  * @param {object} env                 e.g. process.env
@@ -356,6 +375,7 @@ module.exports = {
   checkPrivateKey,
   checkEtherscanKey,
   assertEtherscanVerificationKey,
+  resolveVerificationServices,
   loadDeployConfig,
   assertSepolia,
   redact,

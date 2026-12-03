@@ -1,7 +1,7 @@
 require("@nomicfoundation/hardhat-toolbox");
 const fs = require("fs");
 const path = require("path");
-const { isValidPrivateKey, SEPOLIA_CHAIN_ID } = require("./scripts/lib/config");
+const { isValidPrivateKey, SEPOLIA_CHAIN_ID, resolveVerificationServices } = require("./scripts/lib/config");
 
 /**
  * Load local secrets from contracts/.env if the file exists.
@@ -87,8 +87,14 @@ module.exports = {
       accounts: isValidPrivateKey(process.env.DEPLOYER_PRIVATE_KEY) ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
     },
   },
+  // Verification services, chosen by resolveVerificationServices (scripts/lib/config.js).
+  // No ETHERSCAN_API_KEY: Sourcify only, with no account or key. Key set: Etherscan only.
+  // Used only by `npx hardhat verify --network sepolia`. The key is never printed.
   etherscan: {
-    // Used only by `npx hardhat verify --network sepolia`. Never printed.
+    enabled: resolveVerificationServices(process.env.ETHERSCAN_API_KEY).etherscanEnabled,
     apiKey: process.env.ETHERSCAN_API_KEY || "",
+  },
+  sourcify: {
+    enabled: resolveVerificationServices(process.env.ETHERSCAN_API_KEY).sourcifyEnabled,
   },
 };
