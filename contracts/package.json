@@ -16,7 +16,8 @@
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
     "verify:deployment": "hardhat run scripts/verify-deployment.js --network sepolia",
     "etherscan:sepolia": "hardhat verify --network sepolia",
-    "rpc:check": "node scripts/check-rpc.js"
+    "rpc:check": "node scripts/check-rpc.js",
+    "preflight:sepolia": "hardhat run scripts/preflight-sepolia.js --network sepolia"
   },
   "keywords": [],
   "author": "",

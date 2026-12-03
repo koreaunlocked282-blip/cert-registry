@@ -126,6 +126,7 @@ Do not buy Sepolia ETH. Do not send real (mainnet) ETH to the test wallet just t
 |---|---|---|---|
 | `SEPOLIA_RPC_URL` | An https Sepolia endpoint | **No-account option:** the public PublicNode endpoint `https://ethereum-sepolia-rpc.publicnode.com` (no key in the URL). Check it with `npm run rpc:check`. **Provider option:** a dashboard URL from a provider you sign up with, if the public endpoint fails the check. | **Low.** A public endpoint has no key. **Yes** for a provider URL, which usually contains your API key. |
 | `DEPLOYER_PRIVATE_KEY` | The **admin** test wallet's private key (`0x` plus 64 hex characters) | Your wallet app: account details, then export the private key. Do this only on your own machine. | **Yes. Highest sensitivity.** |
+| `ISSUER_ADDRESS` | Issuer wallet's **public** address (`0x` + 40 hex) | Copy it from MetaMask (the account address, not a key). It is not secret. It must differ from the admin address. | No |
 | `ETHERSCAN_API_KEY` | Etherscan API key | **Optional.** Leave it empty for the no-account path: verification then uses Sourcify (section 10.1). Set it only if you choose Etherscan verification and have an account. Deployment never needs it. | **Yes, if set.** |
 
 The variable names above match the code. They were checked against `contracts/scripts/lib/config.js`, `contracts/hardhat.config.js`, and the deployment scripts. There are no other variables for Sepolia.
@@ -184,6 +185,14 @@ npm test                                                     # all tests, local 
 npx hardhat run scripts/deploy.js --network hardhat          # must refuse: not sepolia
 npx hardhat run scripts/deploy.js --network sepolia          # without .env: stops with a message
 ```
+
+**One read-only Sepolia preflight, after `.env` is configured:**
+
+```bash
+npm run preflight:sepolia
+```
+
+It checks, without sending anything: the RPC shape and chain ID 11155111, the admin key (its address is derived locally), that `ISSUER_ADDRESS` is set and differs from the admin, that no deployment record exists, and the admin and issuer balances against a live deployment gas estimate and live fee data. The approval and issue reserves are measured gas plus the same 20% margin. It prints only public addresses. It writes no file and sends no transaction. Any FAIL line tells you what to fix. Exit code is 1 on any failure.
 
 ### 6.1 Test layers: what has been tested, and where
 
