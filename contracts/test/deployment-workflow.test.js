@@ -203,6 +203,8 @@ describe("Deployment workflow (local integration, Hardhat network only)", functi
     wrapped.getContractFactory = async (...args) => {
       const factory = await realEthers.getContractFactory(...args);
       return {
+        // Passed through so the gas preflight can build the deploy data; behaviour is unchanged.
+        getDeployTransaction: (...d) => factory.getDeployTransaction(...d),
         deploy: async (...d) => {
           const c = await factory.deploy(...d);
           return new Proxy(c, {

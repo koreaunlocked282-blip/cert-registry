@@ -226,7 +226,8 @@ The script does this in order:
 2. Checks `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY`.
 3. Refuses if `contracts/deployments/sepolia.json` already exists.
 4. Checks that the connected chain ID is 11155111.
-5. Prints the network, chain ID, deployer address, deployer balance, predicted contract address, and compiler version.
+5. Estimates the deployment gas, reads the current fee cap, and checks that the deployer balance covers the worst-case cost (section 8.1). Any failed read, or a short balance, stops the run here, before the prompt.
+5a. Prints the network, chain ID, deployer address, deployer balance, predicted contract address, estimated gas, gas limit, fee cap, required ETH, and compiler version.
 6. Asks you to type `DEPLOY`. Anything else aborts. Non-interactive runs abort.
 7. Deploys `CertificateRegistry`. The deployer becomes `admin`.
 8. Reads `admin()` back. If it is not the deployer, it writes no record.
@@ -235,6 +236,55 @@ The script does this in order:
 **Check the preview carefully** before you type `DEPLOY`. The deployer address must be your admin wallet. The chain ID must be 11155111. A deployment is permanent, and a wrong admin cannot be changed later (D5).
 
 No issuer is approved by the deploy script.
+
+### 8.1 Gas estimation, safety margin, and required ETH
+
+Before the prompt, the script works out the most the deployment can cost, using live values from the RPC provider:
+
+1. **Gas estimate.** The provider's `eth_estimateGas` for the exact deployment transaction, sent from the deployer address. This is a read-only call and sends nothing.
+2. **Gas limit.** The estimate plus a **20% safety margin**, rounded up. The margin covers small changes between the estimate and the real transaction. The value is set in `contracts/scripts/lib/gas.js` (`GAS_MARGIN_PERCENT`).
+3. **Maximum fee cap.** The `maxFeePerGas` from the provider's current fee data. Only if the provider gives no `maxFeePerGas` is the legacy `gasPrice` used instead.
+4. **Required ETH.** Gas limit multiplied by fee cap. This is a **worst case**. You pay the base fee plus a tip, and that total can never exceed the cap, so the real cost is usually lower.
+
+No fixed ETH amount is assumed. The required figure is recalculated on every run, because gas prices change.
+
+The preview prints the estimated gas, gas limit, fee cap, and required ETH, so you can check them before you type `DEPLOY`.
+
+**Insufficient balance.** If the balance is below the required ETH, the script stops before the prompt, prints the required amount, your balance, and the shortfall, and exits. It sends no transaction and writes no record. Fund the deployer address with more test ETH, then run the script again. A zero balance stops the same way.
+
+### 8.2 RPC and preflight failure
+
+Every read before the prompt (balance, nonce, gas estimate, fee data) is checked. If any read fails, the script stops and names the step, for example:
+
+`Preflight stopped: could not estimate deployment gas. No transaction was sent.`
+
+Typical causes:
+
+- The RPC endpoint is unreachable, rate-limited, or returns an error.
+- The provider returns no usable fee fields.
+- The gas estimate fails. This can mean the deployment itself would revert.
+
+The script never guesses a value and never continues with a default. Fix the cause (the RPC URL, the provider key, or the network), then run again. Error text is redacted: a URL appears as protocol and host only, and no key value is printed.
+
+### 8.3 Deployment record policy
+
+- The record is written to `contracts/deployments/sepolia.json`. The folder is ignored by Git (`contracts/.gitignore`, the `deployments/` rule). The rule stops an accidental `git add .` from staging a record.
+- A record holds only public data: the network, chain ID, contract address, admin address, transaction hash, block number, compiler version, and timestamp. It holds no secret.
+- The script never overwrites a record. It refuses to run if one exists. To start a new deployment on purpose, move the old record aside yourself first. The old contract is not changed by that.
+
+**To commit a deployment record intentionally**, do this only after deployment and on-chain verification have passed:
+
+```bash
+git add -f contracts/deployments/sepolia.json
+git diff --cached --stat          # must list only the record
+git commit -m "Record Sepolia deployment"
+```
+
+`git add -f` overrides the ignore rule for that one file. Git then tracks the file, and later changes to it appear in `git status` as normal. Check `git status` before each commit, and never stage a `.env` file.
+
+### 8.4 Deployment does not need an Etherscan key
+
+The deploy script never reads `ETHERSCAN_API_KEY`. Deployment works without it. Only verification (section 10) needs it.
 
 ---
 
@@ -268,6 +318,8 @@ npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
 ```
 
 `CertificateRegistry` has no constructor arguments, so none are passed. The address comes from `contracts/deployments/sepolia.json`. `ETHERSCAN_API_KEY` must be set in `.env`. The command is documented here only. It has not been run.
+
+If `ETHERSCAN_API_KEY` is missing, empty, or malformed, the command stops before any request is sent. The message names the variable and does not print its value: `Etherscan verification stopped. No verification request was sent. The deployment itself is unaffected.` The guard is a Hardhat hook in `contracts/hardhat.config.js`, and it applies only to verification.
 
 ---
 

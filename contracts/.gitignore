@@ -6,6 +6,14 @@ coverage/
 coverage.json
 typechain-types/
 
+# Generated deployment records (contracts/deployments/<network>.json).
+# Ignored so a record is never staged by accident. Records hold only public data
+# (address, transaction hash, block number), so committing one is allowed, but it
+# must be a deliberate step. To commit an intentional record, force-add it once:
+#   git add -f contracts/deployments/sepolia.json
+# Ignored files that are already tracked stay tracked; this rule only affects new files.
+deployments/
+
 # Secrets: never commit local environment files (explicit, not only the root rule)
 .env
 .env.*

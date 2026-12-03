@@ -77,6 +77,24 @@ function checkEtherscanKey(value) {
 }
 
 /**
+ * Verification-only key check, used by the Etherscan verification hook in hardhat.config.js.
+ * Deployment does not call this, so deploying never depends on an Etherscan key.
+ * The message names the variable and never prints its value.
+ *
+ * @param {unknown} apiKey  the apiKey value the verify plugin would use
+ * @throws {ConfigError} with a verification-specific message when the key is unusable
+ */
+function assertEtherscanVerificationKey(apiKey) {
+  const problem = checkEtherscanKey(apiKey);
+  if (problem) {
+    throw new ConfigError([
+      "Etherscan verification stopped. No verification request was sent. The deployment itself is unaffected.",
+      problem,
+    ]);
+  }
+}
+
+/**
  * Reads and validates deployment configuration from an env-like object.
  *
  * @param {object} env                 e.g. process.env
@@ -337,6 +355,7 @@ module.exports = {
   checkRpcUrl,
   checkPrivateKey,
   checkEtherscanKey,
+  assertEtherscanVerificationKey,
   loadDeployConfig,
   assertSepolia,
   redact,

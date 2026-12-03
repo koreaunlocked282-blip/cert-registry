@@ -390,6 +390,24 @@ Creating the test wallets, funding them, placing a key in `.env`, running `deplo
 
 Phase 4B-1 is documentation and checks only. No wallet was created by Claude, no key or seed phrase was requested or seen, no faucet was used, and no transaction was sent. `contracts/.env` does not exist.
 
+## 9. Gas safety, record policy, and verification key (Phase 4B-2A)
+
+### 9.1 Controls
+
+| Control | Where | Tests |
+|---|---|---|
+| Gas estimate, 20% margin, fee cap, and balance check run before the confirmation prompt. Any failed read aborts. | `contracts/scripts/lib/gas.js`, `contracts/scripts/lib/deployment.js` | `test/deployment-gas.test.js` (12 tests: sufficient and insufficient balance, estimate failure, fee failure, balance failure, no transaction after any failed check) |
+| `deployments/` is git-ignored, so records are not staged by accident | `contracts/.gitignore` | Checked with `git check-ignore` |
+| Etherscan verification stops with a clear message when the key is missing or malformed. Deployment does not need the key. | `contracts/hardhat.config.js` (hook), `contracts/scripts/lib/config.js` | `test/etherscan-key.test.js` (6 tests) |
+
+### 9.2 Known limits
+
+- The gas preflight has been tested only on the in-process Hardhat network with injected failures. It has not yet run against Sepolia. The first live estimate and fee read is part of the read-only preflight.
+- The 20% margin is a judgement call, and it is documented in one constant.
+- The fee cap is a worst case. The real cost is usually lower, so the check is conservative.
+- The gas estimate and fee data come from the RPC provider. A provider that returns wrong values could mislead the estimate. The chain ID check, the on-chain `admin()` read-back, and Etherscan source verification still apply.
+- The development-only advisories listed in section 2.4 are unchanged by this phase.
+
 ## Frontend findings (Phase 8)
 
 Scope: the `frontend/` Next.js application as built on the `dev/phase-2-contract` branch. The contract is unchanged.

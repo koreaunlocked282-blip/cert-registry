@@ -7,6 +7,36 @@
  */
 const fs = require("fs");
 const lib = require("./config");
+const { GAS_MARGIN_PERCENT, requiredDeploymentWei, evaluateBalance } = require("./gas");
+
+/**
+ * Default gas oracle: reads from the Hardhat provider. Only read-only RPC methods are used
+ * (eth_getBalance, eth_getTransactionCount, eth_estimateGas, fee data). None sends a transaction.
+ */
+function providerGasOracle(ethers) {
+  return {
+    getBalance: (address) => ethers.provider.getBalance(address),
+    getNonce: (address) => ethers.provider.getTransactionCount(address),
+    estimateDeployGas: (tx) => ethers.provider.estimateGas(tx),
+    getFeeData: () => ethers.provider.getFeeData(),
+  };
+}
+
+/**
+ * Runs one read-only preflight step. Any failure aborts with a ConfigError that names the
+ * step, never the secret values. The caller stops, so no transaction is attempted.
+ */
+async function preflightStep(label, secrets, fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    const reason = lib.redact(err && err.message ? err.message : String(err), secrets);
+    throw new lib.ConfigError([
+      `Preflight stopped: could not ${label}. No transaction was sent.`,
+      `Reason: ${reason}`,
+    ]);
+  }
+}
 
 function assertExpectedNetwork(networkName, expectedNetworkName) {
   if (networkName !== expectedNetworkName) {
@@ -75,8 +105,34 @@ async function runDeployment(opts) {
     throw new lib.ConfigError(["No deployer signer is available. Check DEPLOYER_PRIVATE_KEY."]);
   }
 
-  const balance = await ethers.provider.getBalance(signer.address);
-  const nonce = await ethers.provider.getTransactionCount(signer.address);
+  // Every network read goes through the gas oracle. Tests inject a failing oracle to
+  // prove that no deployment is sent when a read or an estimate fails.
+  const oracle = opts.gasOracle || providerGasOracle(ethers);
+  const secrets = [env.DEPLOYER_PRIVATE_KEY, env.SEPOLIA_RPC_URL, env.ETHERSCAN_API_KEY];
+  const Factory = await ethers.getContractFactory("CertificateRegistry", signer);
+  const deployData = (await Factory.getDeployTransaction()).data;
+
+  const balance = await preflightStep("read the deployer balance", secrets, () => oracle.getBalance(signer.address));
+  const nonce = await preflightStep("read the deployer nonce", secrets, () => oracle.getNonce(signer.address));
+  const gasEstimate = await preflightStep("estimate deployment gas", secrets, () =>
+    oracle.estimateDeployGas({ from: signer.address, data: deployData })
+  );
+  const fee = await preflightStep("read current fee data", secrets, () => oracle.getFeeData());
+
+  let cost;
+  try {
+    cost = requiredDeploymentWei({
+      gasEstimate,
+      maxFeePerGas: fee ? fee.maxFeePerGas : null,
+      gasPrice: fee ? fee.gasPrice : null,
+    });
+  } catch (err) {
+    throw new lib.ConfigError([
+      `Preflight stopped: ${err.message}. No transaction was sent.`,
+    ]);
+  }
+  const affordability = evaluateBalance(balance, cost.requiredWei);
+
   const predicted = ethers.getCreateAddress({ from: signer.address, nonce });
 
   const preview = {
@@ -87,11 +143,25 @@ async function runDeployment(opts) {
     predictedAddress: predicted,
     nonce,
     compilerVersion,
+    estimatedGas: gasEstimate.toString(),
+    gasLimit: cost.gasLimit.toString(),
+    maxFeePerGasWei: cost.feePerGas.toString(),
+    marginPercent: GAS_MARGIN_PERCENT.toString(),
+    requiredEth: ethers.formatEther(cost.requiredWei),
   };
   log(preview);
 
   if (balance === 0n) {
-    throw new lib.ConfigError(["Deployer balance is 0. Fund the admin test wallet first."]);
+    throw new lib.ConfigError(["Deployer balance is 0. Fund the admin test wallet first. No transaction was sent."]);
+  }
+
+  if (!affordability.sufficient) {
+    throw new lib.ConfigError([
+      `Insufficient balance for deployment. Required about ${preview.requiredEth} ETH ` +
+        `(gas limit ${preview.gasLimit} with a ${GAS_MARGIN_PERCENT}% margin, at the current fee cap), ` +
+        `balance ${preview.balanceEth} ETH, short by ${ethers.formatEther(affordability.shortfallWei)} ETH.`,
+      "Fund the deployer address with more Sepolia test ETH, then run again. No transaction was sent.",
+    ]);
   }
 
   const approved = await confirm(preview);
@@ -99,7 +169,6 @@ async function runDeployment(opts) {
     return { status: "aborted", record: null };
   }
 
-  const Factory = await ethers.getContractFactory("CertificateRegistry", signer);
   const contract = await Factory.deploy();
   const deployTx = contract.deploymentTransaction();
   await contract.waitForDeployment();
@@ -139,4 +208,4 @@ async function runDeployment(opts) {
   return { status: "deployed", record };
 }
 
-module.exports = { runDeployment, assertExpectedNetwork, assertExpectedChain };
+module.exports = { runDeployment, assertExpectedNetwork, assertExpectedChain, providerGasOracle };

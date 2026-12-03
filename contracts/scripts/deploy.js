@@ -28,6 +28,9 @@ async function confirmTyped(preview) {
   console.log(`Deployer (admin):   ${preview.deployer}`);
   console.log(`Deployer balance:   ${preview.balanceEth} ETH`);
   console.log(`Predicted address:  ${preview.predictedAddress} (nonce ${preview.nonce})`);
+  console.log(`Estimated gas:      ${preview.estimatedGas} (gas limit ${preview.gasLimit}, +${preview.marginPercent}% margin)`);
+  console.log(`Fee cap (maxFee):   ${preview.maxFeePerGasWei} wei`);
+  console.log(`Required (worst):   ${preview.requiredEth} ETH`);
   console.log(`Compiler:           ${preview.compilerVersion}`);
   console.log("Issuers:            none approved by this script.");
 

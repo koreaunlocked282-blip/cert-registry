@@ -45,6 +45,22 @@ subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, async (args, hre, runSuper) => {
   return runSuper();
 });
 
+/**
+ * Verification-only key guard.
+ *
+ * The verify plugin sends whatever apiKey it is given, so an empty key would fail later with
+ * an unclear API error. This hook runs before the Etherscan request is made and stops with a
+ * clear message instead. It applies only to Etherscan verification. Deployment never reaches it,
+ * so deploying does not depend on an Etherscan key.
+ */
+const { TASK_VERIFY_ETHERSCAN } = require("@nomicfoundation/hardhat-verify/internal/task-names");
+const { assertEtherscanVerificationKey } = require("./scripts/lib/config");
+
+subtask(TASK_VERIFY_ETHERSCAN, async (args, hre, runSuper) => {
+  assertEtherscanVerificationKey(hre.config.etherscan.apiKey);
+  return runSuper();
+});
+
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
   solidity: {
