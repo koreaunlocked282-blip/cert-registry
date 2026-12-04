@@ -14,10 +14,12 @@
     "clean": "hardhat clean",
     "test:deployment": "hardhat test test/deployment.test.js",
     "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "recover:sepolia": "hardhat run scripts/recover-deployment.js --network sepolia",
     "verify:deployment": "hardhat run scripts/verify-deployment.js --network sepolia",
     "etherscan:sepolia": "hardhat verify --network sepolia",
     "rpc:check": "node scripts/check-rpc.js",
-    "preflight:sepolia": "hardhat run scripts/preflight-sepolia.js --network sepolia"
+    "preflight:sepolia": "hardhat run scripts/preflight-sepolia.js --network sepolia",
+    "diagnose:estimate": "node scripts/diagnose-estimate.js"
   },
   "keywords": [],
   "author": "",

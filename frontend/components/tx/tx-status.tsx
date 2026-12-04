@@ -9,11 +9,17 @@ export function TxStatus({ state, onReset }: { state: TxState; onReset: () => vo
   if (state.phase === "idle") return null;
 
   if (state.phase === "awaiting-wallet") {
-    return <Notice>Confirm &ldquo;{state.action}&rdquo; in your wallet. Nothing is sent until you approve.</Notice>;
+    return (
+      <Notice>
+        <span aria-hidden="true" className="spinner mr-2 inline-block align-[-2px] text-sky-700" />
+        Confirm &ldquo;{state.action}&rdquo; in your wallet. Nothing is sent until you approve.
+      </Notice>
+    );
   }
   if (state.phase === "pending") {
     return (
       <Notice>
+        <span aria-hidden="true" className="spinner mr-2 inline-block align-[-2px] text-sky-700" />
         {state.statusUnknown
           ? `“${state.action}” was sent, but its result could not be checked yet. Open the link to see the status. It may still succeed or fail.`
           : `“${state.action}” was submitted and is waiting for confirmation.`}{" "}

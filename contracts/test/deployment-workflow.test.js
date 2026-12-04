@@ -7,6 +7,7 @@
  * injected by the test. The production entry point (scripts/deploy.js) is fixed to Sepolia;
  * a static test below checks that it stays that way.
  */
+const { localWallet } = require("./support/local-wallet");
 const { expect } = require("chai");
 const fs = require("fs");
 const os = require("os");
@@ -34,7 +35,8 @@ const LOCAL_CHAIN_ID = 31337;
 const validEnv = () => ({ SEPOLIA_RPC_URL: FAKE_RPC, DEPLOYER_PRIVATE_KEY: FAKE_KEY });
 
 async function localFixture() {
-  const [deployer, outsider] = await ethers.getSigners();
+  const deployer = await localWallet();
+  const [, outsider] = await ethers.getSigners();
   return { deployer, outsider };
 }
 
@@ -57,7 +59,7 @@ describe("Deployment workflow (local integration, Hardhat network only)", functi
   });
 
   function run(overrides = {}) {
-    return runDeployment({
+    return runDeployment({ allowTestReferences: true,
       env: validEnv(),
       networkName: "hardhat",
       expectedNetworkName: "hardhat",
@@ -197,25 +199,19 @@ describe("Deployment workflow (local integration, Hardhat network only)", functi
     await expectReject(() => run({ signer: undefined }), /No deployer signer/);
   });
 
-  it("does not write a record when admin() read-back is not the deployer, and reports the address", async function () {
+  it("does not write a record when admin() read-back is not the deployer, and keeps the pending marker", async function () {
     const realEthers = ethers;
     const wrapped = Object.create(realEthers);
-    wrapped.getContractFactory = async (...args) => {
-      const factory = await realEthers.getContractFactory(...args);
-      return {
-        // Passed through so the gas preflight can build the deploy data; behaviour is unchanged.
-        getDeployTransaction: (...d) => factory.getDeployTransaction(...d),
-        deploy: async (...d) => {
-          const c = await factory.deploy(...d);
-          return new Proxy(c, {
-            get(target, prop) {
-              if (prop === "admin") return async () => outsider.address; // simulated wrong admin
-              const v = target[prop];
-              return typeof v === "function" ? v.bind(target) : v;
-            },
-          });
+    // The read-back reads admin() through getContractAt. Simulate a wrong admin there only.
+    wrapped.getContractAt = async (...args) => {
+      const real = await realEthers.getContractAt(...args);
+      return new Proxy(real, {
+        get(target, prop) {
+          if (prop === "admin") return async () => outsider.address; // simulated wrong admin
+          const v = target[prop];
+          return typeof v === "function" ? v.bind(target) : v;
         },
-      };
+      });
     };
 
     let thrown;
@@ -228,6 +224,8 @@ describe("Deployment workflow (local integration, Hardhat network only)", functi
     expect(thrown.message).to.include("admin() read-back");
     expect(thrown.message).to.include("No deployment record was written");
     expect(fs.existsSync(recordPath)).to.equal(false);
+    // The transaction was broadcast, so the marker must remain for the next run to refuse.
+    expect(fs.existsSync(recordPath.replace(/\.json$/, ".pending.json"))).to.equal(true);
   });
 
   it("uses only the injected Sepolia-independent target: the test never reaches Sepolia", function () {

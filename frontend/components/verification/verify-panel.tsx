@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { hashFile, isBytes32, type Fingerprint } from "@/lib/hash";
+import { hashFile, isBytes32, type Fingerprint, type HashProgress } from "@/lib/hash";
 import { useVerifyCertificate } from "@/hooks/use-verify";
 import { ResultCard } from "./result-card";
 import { Notice } from "@/components/ui/notice";
+import { HashProgressBar } from "@/components/hash/hash-progress";
 
 /**
  * Public verification. The file is hashed in this browser from its exact bytes. The file itself
@@ -12,6 +13,7 @@ import { Notice } from "@/components/ui/notice";
  */
 export function VerifyPanel() {
   const [hashing, setHashing] = useState(false);
+  const [progress, setProgress] = useState<HashProgress | null>(null);
   const [hashError, setHashError] = useState<string | null>(null);
   const [localInfo, setLocalInfo] = useState<{ fingerprint: Fingerprint; byteLength: number } | null>(null);
   const [manual, setManual] = useState("");
@@ -29,7 +31,7 @@ export function VerifyPanel() {
     setManualError(null);
     reset();
     try {
-      const info = await hashFile(file);
+      const info = await hashFile(file, setProgress);
       setLocalInfo(info);
       await verify(info.fingerprint);
     } catch {
@@ -37,6 +39,7 @@ export function VerifyPanel() {
       setHashError("This file could not be read in your browser. Try again with the original file.");
     } finally {
       setHashing(false);
+      setProgress(null);
     }
   }
 
@@ -55,12 +58,12 @@ export function VerifyPanel() {
   return (
     <div className="space-y-8">
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">1. Choose the document</h2>
+        <h2 className="section-title">1. Choose the document</h2>
         <p className="text-sm text-slate-600">
           Pick the exact file you received. Any change to a single byte, including re-saving or re-exporting it, produces
           a different fingerprint and will show NOT FOUND.
         </p>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white p-8 text-center hover:border-slate-500">
+        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-10 text-center transition hover:border-sky-400 hover:bg-sky-50">
           <span className="font-medium">{hashing ? "Hashing in your browser..." : "Select a PDF or image"}</span>
           <span className="text-xs text-slate-500">The file stays on this device.</span>
           <input
@@ -71,20 +74,21 @@ export function VerifyPanel() {
             onChange={(e) => void onFile(e.target.files?.[0])}
           />
         </label>
+        {hashing && progress && <HashProgressBar progress={progress} />}
         {hashError && <Notice tone="error">{hashError}</Notice>}
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Or enter a fingerprint</h2>
+        <h2 className="section-title">Or enter a fingerprint</h2>
         <form onSubmit={onManual} className="flex flex-col gap-2 sm:flex-row">
           <input
             value={manual}
             onChange={(e) => setManual(e.target.value)}
             placeholder="0x..."
             aria-label="SHA-256 fingerprint"
-            className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm"
+            className="field flex-1 font-mono"
           />
-          <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
+          <button type="submit" className="btn-primary">
             Check fingerprint
           </button>
         </form>
@@ -92,7 +96,7 @@ export function VerifyPanel() {
       </section>
 
       {localInfo && (
-        <section aria-label="Local hash" className="space-y-1 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+        <section aria-label="Local hash" className="space-y-1 panel text-sm">
           <p className="font-medium">Fingerprint (SHA-256 of the exact bytes)</p>
           <code data-testid="local-fingerprint" className="block break-all">{localInfo.fingerprint}</code>
           <p className="text-slate-600">

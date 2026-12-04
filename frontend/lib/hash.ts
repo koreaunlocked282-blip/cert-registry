@@ -11,8 +11,43 @@ export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<Fingerp
   return `0x${hex}`;
 }
 
-export async function hashFile(file: Blob): Promise<{ fingerprint: Fingerprint; byteLength: number }> {
-  const buffer = await file.arrayBuffer();
+/**
+ * Real progress only. Reading is measured in bytes (FileReader reports loaded bytes). WebCrypto's
+ * digest is a single call with no progress events, so the hashing step is reported as a phase,
+ * never as a percentage.
+ */
+export type HashProgress =
+  | { phase: "reading"; loaded: number; total: number }
+  | { phase: "hashing"; total: number };
+
+function readBytes(file: Blob, onLoaded: (loaded: number) => void): Promise<ArrayBuffer> {
+  if (typeof FileReader === "undefined") {
+    return file.arrayBuffer().then((buffer) => {
+      onLoaded(buffer.byteLength);
+      return buffer;
+    });
+  }
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onprogress = (event) => {
+      if (event.lengthComputable) onLoaded(event.loaded);
+    };
+    reader.onload = () => {
+      onLoaded(file.size);
+      resolve(reader.result as ArrayBuffer);
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The file could not be read."));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+export async function hashFile(
+  file: Blob,
+  onProgress?: (progress: HashProgress) => void,
+): Promise<{ fingerprint: Fingerprint; byteLength: number }> {
+  const total = file.size;
+  const buffer = await readBytes(file, (loaded) => onProgress?.({ phase: "reading", loaded, total }));
+  onProgress?.({ phase: "hashing", total });
   return { fingerprint: await sha256Hex(buffer), byteLength: buffer.byteLength };
 }
 

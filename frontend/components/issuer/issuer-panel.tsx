@@ -5,8 +5,10 @@ import { createReadClient } from "@/lib/clients";
 import { frontendConfig } from "@/lib/config";
 import { gateWrite, type GateInput } from "@/lib/guards";
 import { buildHashWrite } from "@/lib/writes";
-import { hashFile, type Fingerprint } from "@/lib/hash";
+import { hashFile, type Fingerprint, type HashProgress } from "@/lib/hash";
 import { getRegistryLogs } from "@/lib/registry-logs";
+import { HashProgressBar } from "@/components/hash/hash-progress";
+import { TxHistory, type HistoryRow, type HistoryStatus } from "@/components/history/tx-history";
 import { useWallet } from "@/hooks/use-wallet";
 import { useIsIssuer } from "@/hooks/use-chain-role";
 import { useRegistryWrite } from "@/hooks/use-registry-write";
@@ -40,6 +42,10 @@ export function IssuerPanel() {
   const [formError, setFormError] = useState<string | null>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [loadingMine, setLoadingMine] = useState(false);
+  const [progress, setProgress] = useState<HashProgress | null>(null);
+  const [historyStatus, setHistoryStatus] = useState<HistoryStatus>("idle");
+  const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   async function onPickFile(f: File | undefined) {
     if (!f) return;
@@ -50,11 +56,13 @@ export function IssuerPanel() {
       return;
     }
     try {
-      const { fingerprint } = await hashFile(f);
+      const { fingerprint } = await hashFile(f, setProgress);
       setFile({ fingerprint, name: f.name });
     } catch {
       setFile(null);
       setFormError("This file could not be read in your browser.");
+    } finally {
+      setProgress(null);
     }
   }
 
@@ -110,6 +118,56 @@ export function IssuerPanel() {
     }
   }
 
+  async function loadHistory() {
+    if (!account) {
+      setHistoryStatus("error");
+      setHistoryError("Connect the issuer wallet to load its transaction history.");
+      return;
+    }
+    if (frontendConfig.state !== "ready" || frontendConfig.deployBlock === undefined) {
+      setHistoryStatus("error");
+      setHistoryError("The deployment block is not configured, so the history cannot be loaded.");
+      return;
+    }
+    const deployBlock = frontendConfig.deployBlock;
+    setHistoryStatus("loading");
+    setHistoryError(null);
+    try {
+      const [issued, revoked] = await Promise.all([
+        getRegistryLogs(readClient, frontendConfig.contractAddress, "CertificateIssued", deployBlock, { issuer: account }),
+        getRegistryLogs(readClient, frontendConfig.contractAddress, "CertificateRevoked", deployBlock, { issuer: account }),
+      ]);
+      const toEntry = (kind: "registered" | "revoked", l: unknown) => {
+        const log = l as {
+          args?: { certificateHash?: string };
+          transactionHash?: string | null;
+          blockNumber?: bigint | null;
+          logIndex?: number | null;
+        };
+        const block = log.blockNumber ?? 0n;
+        return {
+          blockNum: block,
+          row: {
+            key: `${kind}-${log.transactionHash ?? ""}-${log.logIndex ?? ""}`,
+            title: kind === "registered" ? "Certificate registered" : "Certificate revoked",
+            detail: String(log.args?.certificateHash ?? ""),
+            txHash: log.transactionHash ?? "",
+            block: block.toString(),
+          },
+        };
+      };
+      const entries = [
+        ...issued.map((l) => toEntry("registered", l)),
+        ...revoked.map((l) => toEntry("revoked", l)),
+      ].sort((a, b) => (b.blockNum > a.blockNum ? 1 : b.blockNum < a.blockNum ? -1 : 0));
+      setHistoryRows(entries.map((e) => e.row));
+      setHistoryStatus("ready");
+    } catch {
+      setHistoryStatus("error");
+      setHistoryError("Could not load the transaction history from Sepolia. Try again.");
+    }
+  }
+
   const disabledReason = gate.allowed ? null : gate.message;
 
   return (
@@ -133,8 +191,33 @@ export function IssuerPanel() {
       <TxStatus state={tx.state} onReset={tx.reset} />
       {formError && <Notice tone="error">{formError}</Notice>}
 
-      <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-semibold">Register a document</h2>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="stat">
+          <p className="eyebrow">Issuer status</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {!account ? "No wallet connected" : isIssuer === undefined ? "Checking..." : isIssuer ? "Approved issuer" : "Not approved"}
+          </p>
+        </div>
+        <div className="stat">
+          <p className="eyebrow">Loaded registrations</p>
+          <p className="stat-value mt-2">{mine === null ? "—" : mine.length}</p>
+        </div>
+        <div className="stat">
+          <p className="eyebrow">Last transaction</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {tx.state.phase === "idle"
+              ? "None this session"
+              : tx.state.phase === "success"
+                ? "Confirmed"
+                : tx.state.phase === "failed"
+                  ? "Failed"
+                  : "In progress"}
+          </p>
+        </div>
+      </div>
+
+      <section className="space-y-3 panel">
+        <h2 className="section-title">Register a document</h2>
         <p className="text-sm text-slate-600">
           The file is hashed in your browser. Only its 32-byte fingerprint goes on-chain. Never put personal data in the
           file name or on-chain. Use this only for test certificates.
@@ -145,6 +228,7 @@ export function IssuerPanel() {
           onChange={(e) => void onPickFile(e.target.files?.[0])}
           className="text-sm"
         />
+        {progress && <HashProgressBar progress={progress} />}
         {file && (
           <p className="break-all text-sm">
             Fingerprint for <strong>{file.name}</strong>: <code>{file.fingerprint}</code>
@@ -154,39 +238,39 @@ export function IssuerPanel() {
           type="button"
           onClick={() => void issue()}
           disabled={!gate.allowed || !file || tx.state.phase === "awaiting-wallet" || tx.state.phase === "pending"}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="btn-primary"
         >
           Register on-chain
         </button>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-semibold">Revoke a registration</h2>
+      <section className="space-y-3 panel">
+        <h2 className="section-title">Revoke a registration</h2>
         <p className="text-sm text-slate-600">Revocation is permanent. Only the issuer who registered a fingerprint can revoke it.</p>
         <input
           value={revokeInput}
           onChange={(e) => setRevokeInput(e.target.value)}
           placeholder="0x... fingerprint"
           aria-label="Fingerprint to revoke"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-sm"
+          className="field font-mono"
         />
         <button
           type="button"
           onClick={() => void revoke()}
           disabled={!gate.allowed}
-          className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-800 disabled:opacity-40"
+          className="btn-danger"
         >
           Revoke
         </button>
       </section>
 
-      <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-semibold">My registrations</h2>
+      <section className="space-y-3 panel">
+        <h2 className="section-title">My registrations</h2>
         <button
           type="button"
           onClick={() => void loadMine()}
           disabled={!account || loadingMine || frontendConfig.state !== "ready"}
-          className="rounded-md border border-slate-300 px-4 py-2 text-sm disabled:opacity-40"
+          className="btn-secondary disabled:opacity-40"
         >
           {loadingMine ? "Loading..." : "Load my registrations"}
         </button>
@@ -201,6 +285,17 @@ export function IssuerPanel() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="space-y-3 panel">
+        <h2 className="section-title">Transaction history</h2>
+        <TxHistory
+          status={historyStatus}
+          rows={historyRows}
+          error={historyError}
+          onLoad={() => void loadHistory()}
+          emptyText="No certificates have been registered or revoked from this wallet on Sepolia yet."
+        />
       </section>
     </div>
   );

@@ -6,6 +6,7 @@
  * gas oracles that simulate failures. No live RPC, no real key, no Sepolia transaction.
  * Every failure case must show: no transaction (nonce unchanged), no record, no prompt.
  */
+const { localWallet } = require("./support/local-wallet");
 const { expect } = require("chai");
 const fs = require("fs");
 const os = require("os");
@@ -55,8 +56,7 @@ describe("Gas arithmetic (pure)", function () {
 });
 
 async function localSigners() {
-  const [first] = await ethers.getSigners();
-  return { deployer: first };
+  return { deployer: await localWallet() };
 }
 
 describe("Deployment gas preflight (local Hardhat, injected oracle)", function () {
@@ -80,7 +80,7 @@ describe("Deployment gas preflight (local Hardhat, injected oracle)", function (
   async function run(overrides = {}) {
     const confirmCalls = [];
     const oracle = { ...providerGasOracle(ethers), ...overrides };
-    const outcome = await runDeployment({
+    const outcome = await runDeployment({ allowTestReferences: true,
       env: validEnv(),
       networkName: "hardhat",
       expectedNetworkName: "hardhat",
@@ -126,7 +126,10 @@ describe("Deployment gas preflight (local Hardhat, injected oracle)", function (
 
   it("2. insufficient balance: aborts before the prompt and sends nothing", async function () {
     const before = await ethers.provider.getTransactionCount(deployer.address);
-    const outcome = await run({ getBalance: async () => 1n });
+    // Only the deployer is underfunded. The predicted CREATE target must stay empty.
+    const outcome = await run({
+      getBalance: async (address) => (address.toLowerCase() === deployer.address.toLowerCase() ? 1n : ethers.provider.getBalance(address)),
+    });
     await expectNothingSent(outcome, before);
     expect(outcome.error.message).to.match(/Insufficient balance/);
     expect(outcome.error.message).to.match(/short by/);
@@ -176,7 +179,7 @@ describe("Deployment gas preflight (local Hardhat, injected oracle)", function (
   it("6. no deployment call after any failed preflight check (nonce and code checked)", async function () {
     const before = await ethers.provider.getTransactionCount(deployer.address);
     const failures = [
-      { getBalance: async () => 1n },
+      { getBalance: async (address) => (address.toLowerCase() === deployer.address.toLowerCase() ? 1n : ethers.provider.getBalance(address)) },
       { estimateDeployGas: async () => Promise.reject(new Error("x")) },
       { getFeeData: async () => ({ maxFeePerGas: null, gasPrice: null }) },
       { getBalance: async () => Promise.reject(new Error("y")) },

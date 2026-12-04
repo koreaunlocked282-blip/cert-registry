@@ -2,9 +2,9 @@ import { addressExplorerUrl, txExplorerUrl } from "@/lib/chain";
 import { STATE_COPY, type CertificateRecord } from "@/lib/status";
 
 const TONE_CLASS = {
-  good: "border-emerald-300 bg-emerald-50",
-  bad: "border-red-300 bg-red-50",
-  neutral: "border-slate-300 bg-white",
+  good: "border-emerald-300 border-l-4 border-l-emerald-500 bg-emerald-50",
+  bad: "border-red-300 border-l-4 border-l-red-500 bg-red-50",
+  neutral: "border-slate-300 border-l-4 border-l-slate-400 bg-white",
 } as const;
 
 export function ResultCard({

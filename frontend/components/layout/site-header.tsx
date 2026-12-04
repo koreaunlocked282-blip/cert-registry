@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 const LINKS = [
@@ -13,15 +14,25 @@ const LINKS = [
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link href="/" className="font-semibold text-slate-900">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
+          <span aria-hidden="true" className="inline-block h-6 w-6 rounded-md bg-slate-900" />
           Certificate Registry
         </Link>
-        <nav aria-label="Primary" className="hidden gap-5 text-sm md:flex">
+        <nav aria-label="Primary" className="hidden gap-6 text-sm md:flex">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="text-slate-600 hover:text-slate-900">
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={isActive(l.href) ? "page" : undefined}
+              className={`transition-colors hover:text-slate-900 ${
+                isActive(l.href) ? "font-semibold text-sky-900" : "text-slate-600"
+              }`}
+            >
               {l.label}
             </Link>
           ))}

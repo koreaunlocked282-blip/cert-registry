@@ -4,6 +4,7 @@
  * Uses the real CertificateRegistry and Hardhat's local accounts. No Sepolia connection,
  * no real key, no real RPC URL. Each test starts from a fresh fixture.
  */
+const { localWallet } = require("./support/local-wallet");
 const { expect } = require("chai");
 const fs = require("fs");
 const os = require("os");
@@ -29,14 +30,15 @@ async function expectReject(fn, pattern) {
 }
 
 async function fixture() {
-  const [deployer, outsider, issuer] = await ethers.getSigners();
+  const deployer = await localWallet();
+  const [, outsider, issuer] = await ethers.getSigners();
   const artifact = await artifacts.readArtifact("CertificateRegistry");
   const compilerVersion = (await artifacts.getBuildInfo("contracts/CertificateRegistry.sol:CertificateRegistry")).solcVersion;
 
   // A real deployment, recorded with the real workflow, into a temp folder.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-wf-"));
   const recordPath = path.join(tmpDir, "local-test.json");
-  const { record } = await runDeployment({
+  const { record } = await runDeployment({ allowTestReferences: true,
     env: { SEPOLIA_RPC_URL: FAKE_RPC, DEPLOYER_PRIVATE_KEY: FAKE_KEY },
     networkName: "hardhat",
     expectedNetworkName: "hardhat",

@@ -19,11 +19,21 @@ const LOCAL_CHAIN = 31337;
 
 function fakeOracle({ adminBalance = 10n ** 20n, issuerBalance = 10n ** 20n } = {}) {
   return {
+    // Only the admin and issuer wallets are funded; the predicted CREATE address is empty.
     getBalance: async (address) =>
-      address.toLowerCase() === ADMIN.toLowerCase() ? adminBalance : issuerBalance,
+      address.toLowerCase() === ADMIN.toLowerCase()
+        ? adminBalance
+        : address.toLowerCase() === ISSUER.toLowerCase()
+          ? issuerBalance
+          : 0n,
     getNonce: async () => 0,
+    getCode: async () => "0x",
+    // Exact minimum and provider estimate both read the local Osaka chain (test-only reference).
+    rpc: (method, params) => ethers.provider.send(method, params),
     estimateDeployGas: async () => 435562n,
-    getFeeData: async () => ({ maxFeePerGas: 10n ** 9n, gasPrice: 10n ** 9n }),
+    // EIP-1559 fields, as the node reports them. The preflight requires both.
+    getFeeData: async () => ({ maxFeePerGas: 10n ** 9n, maxPriorityFeePerGas: 2n, gasPrice: 10n ** 9n }),
+    getBlockNumber: async () => 1000,
   };
 }
 
@@ -41,6 +51,7 @@ async function run(overrides = {}) {
     networkName: "sepolia",
     expectedNetworkName: "sepolia",
     expectedChainId: overrides.expectedChainId ?? LOCAL_CHAIN,
+    allowTestReferences: true,
     recordPath: overrides.recordPath || path.join(os.tmpdir(), "no-such-record-" + Date.now() + ".json"),
     deployData: artifact.bytecode,
     oracle: "oracle" in overrides ? overrides.oracle : fakeOracle(),
@@ -136,5 +147,26 @@ describe("Sepolia read-only preflight", function () {
     const result = await run({ oracle: undefined }); // explicit undefined selects the real provider
     expect(result.passed).to.equal(false); // the derived admin is unfunded on the local chain
     expect(await ethers.provider.getTransactionCount(ADMIN)).to.equal(before);
+  });
+});
+
+describe("Preflight: the gas reference follows the connected chain", function () {
+  it("makes no live measurement when the connected chain is not the expected chain", async function () {
+    let rpcCalls = 0;
+    const oracle = {
+      ...fakeOracle(),
+      rpc: async (method, params) => {
+        rpcCalls += 1;
+        return ethers.provider.send(method, params);
+      },
+    };
+    // The local chain (31337) is connected, but Sepolia (11155111) is expected.
+    const result = await run({ expectedChainId: 11155111, oracle });
+    expect(result.passed).to.equal(false);
+    const chainCheck = result.checks.find((c) => c.name === "Connected chain ID is 11155111");
+    expect(chainCheck.pass).to.equal(false);
+    expect(result.checks.some((c) => c.name.startsWith("Live measurement skipped"))).to.equal(true);
+    expect(result.checks.some((c) => c.name.startsWith("Exact gas minimum"))).to.equal(false);
+    expect(rpcCalls).to.equal(0);
   });
 });

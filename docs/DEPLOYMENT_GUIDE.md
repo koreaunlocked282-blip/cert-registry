@@ -192,7 +192,7 @@ npx hardhat run scripts/deploy.js --network sepolia          # without .env: sto
 npm run preflight:sepolia
 ```
 
-It checks, without sending anything: the RPC shape and chain ID 11155111, the admin key (its address is derived locally), that `ISSUER_ADDRESS` is set and differs from the admin, that no deployment record exists, and the admin and issuer balances against a live deployment gas estimate and live fee data. The approval and issue reserves are measured gas plus the same 20% margin. It prints only public addresses. It writes no file and sends no transaction. Any FAIL line tells you what to fix. Exit code is 1 on any failure.
+It checks, without sending anything: the RPC shape and chain ID 11155111, the admin key (its address is derived locally), that `ISSUER_ADDRESS` is set and differs from the admin, that no deployment record exists, that no pending marker exists, that the creation bytecode matches the measured reference, that the live gas estimate agrees with the reference within ±10%, that the node reports EIP-1559 fees under the policy ceiling, and the admin and issuer balances against that live data. The approval and issue reserves are measured gas plus the same 20% margin. The preflight and the deploy script use the same policy module (`scripts/lib/estimate.js`). It prints only public addresses. It writes no file and sends no transaction. Any FAIL line tells you what to fix. Exit code is 1 on any failure.
 
 ### 6.1 Test layers: what has been tested, and where
 
@@ -263,9 +263,16 @@ No issuer is approved by the deploy script.
 Before the prompt, the script works out the most the deployment can cost, using live values from the RPC provider:
 
 1. **Gas estimate.** The provider's `eth_estimateGas` for the exact deployment transaction, sent from the deployer address. This is a read-only call and sends nothing.
+1a. **Exact minimum and provider estimate (two separate checks).** (i) The exact minimum is the lowest gas at which the creation succeeds on the chain, found by `eth_call` binary search with the admin as sender and zero value. It must equal the pinned reference for this chain exactly: **2,945,928** for Sepolia (Glamsterdam state-gas rules), with its evidence recorded in `contracts/scripts/lib/estimate.js`. There is no tolerance here. The value was measured on **one** live endpoint (PublicNode). A second, independent live endpoint has **not** been checked. The Hardhat `amsterdam` run that reproduces the value is local evidence only, not live-chain evidence. (ii) The provider's `eth_estimateGas` must not be below the exact minimum, and must be at most 10% above it. The 2,970,476 observed on PublicNode is 0.83% above the minimum and passes; the old 435,562 Osaka value is refused on Sepolia. Rate limits, timeouts and other transport failures make the measurement inconclusive, which refuses. The code is identified by the SHA-256 of its code part, with the CBOR metadata trailer excluded. If the code changes, deployment refuses until the reference is re-measured. The local Osaka value (435,562) is for local tests only.
 2. **Gas limit.** The estimate plus a **20% safety margin**, rounded up. The margin covers small changes between the estimate and the real transaction. The value is set in `contracts/scripts/lib/gas.js` (`GAS_MARGIN_PERCENT`).
-3. **Maximum fee cap.** The `maxFeePerGas` from the provider's current fee data. Only if the provider gives no `maxFeePerGas` is the legacy `gasPrice` used instead.
+3. **Fee cap and priority fee.** The EIP-1559 `maxFeePerGas` and `maxPriorityFeePerGas` from the provider's current fee data. A node that reports no EIP-1559 fields stops the run. The fee cap must be below the policy ceiling in `estimate.js` (50 gwei).
 4. **Required ETH.** Gas limit multiplied by fee cap. This is a **worst case**. You pay the base fee plus a tip, and that total can never exceed the cap, so the real cost is usually lower.
+
+**Signed-transaction check.** The transaction is built explicitly (no recipient, zero value, the approved bytecode, nonce, chain ID, gas limit and both fee fields), signed locally, and then the signed bytes are decoded and every field is compared with the approved preview again. The gas limit must also be within the search ceiling. Any mismatch refuses before anything is broadcast. The signed bytes and the private key are never printed.
+
+**What is sent.** The transaction carries the previewed gas limit, fee cap, priority fee, and nonce, explicitly. The script re-reads the fee cap, the nonce, the balance, the target address, the exact minimum and the provider estimate immediately before sending. If the fee cap rose, the nonce changed, or the balance is short, it refuses and sends nothing. It never raises the fee silently. Run again to see a new preview.
+
+**Pending marker.** After the signed-transaction check passes and before broadcasting, the script writes `contracts/deployments/sepolia.pending.json` (public data only, created with a never-overwrite flag). While it exists, no new deployment can start. It is removed only after the record has been written. If anything fails after broadcast, the marker stays. Run `npm run recover:sepolia` (see 8.4).
 
 No fixed ETH amount is assumed. The required figure is recalculated on every run, because gas prices change.
 
@@ -292,6 +299,26 @@ The script never guesses a value and never continues with a default. Fix the cau
 - The record is written to `contracts/deployments/sepolia.json`. The folder is ignored by Git (`contracts/.gitignore`, the `deployments/` rule). The rule stops an accidental `git add .` from staging a record.
 - A record holds only public data: the network, chain ID, contract address, admin address, transaction hash, block number, compiler version, and timestamp. It holds no secret.
 - The script never overwrites a record. It refuses to run if one exists. To start a new deployment on purpose, move the old record aside yourself first. The old contract is not changed by that.
+
+### 8.4 Recovery after a failed record write or an interrupted run
+
+If the transaction was broadcast but the record could not be written, or the run stopped after broadcast, the pending marker remains and the next deploy refuses. Do not redeploy. Run the read-only status first:
+
+```bash
+cd contracts
+npm run recover:sepolia
+```
+
+The command reads the chain. It writes `contracts/deployments/sepolia.json` only when all of these are true: code exists at the predicted address; the on-chain admin is the recorded deployer; the creation receipt succeeded at that exact address; the record passes its shape check. It then removes the marker. If any check fails, it writes nothing and prints the state:
+
+| State | Meaning | What you do |
+|---|---|---|
+| `recovered` | Verified on-chain; record written; marker removed | Nothing more to deploy |
+| `not-deployed` | No contract, nonce unused: the transaction was not mined | Wait, or confirm it was dropped. Do not start a new deployment yet |
+| `nonce-used-no-contract` | Nonce spent, no contract created | Review the deployer's transactions with a block explorer |
+| `admin-mismatch`, `conflict`, `tx-failed`, `tx-not-found` | Chain and files disagree, or the transaction is not found | Investigate. Do not redeploy |
+
+To inspect without writing anything, set `$env:RECOVER_REPORT_ONLY = "1"` before the command. To remove a marker for a send that the node rejected before broadcast, set `$env:RECOVER_DISCARD_UNMINED = "1"`. Use it only after you have confirmed the transaction is not in the mempool.
 
 **To commit a deployment record intentionally**, do this only after deployment and on-chain verification have passed:
 
