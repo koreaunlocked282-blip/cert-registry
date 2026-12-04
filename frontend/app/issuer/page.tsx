@@ -11,6 +11,10 @@ export default function IssuerPage() {
         <p className="text-slate-600">
           For approved issuers only. Register and revoke actions are checked by the wallet and by the contract.
         </p>
+        <p className="text-sm text-slate-500">
+          Nothing is sent until you confirm it in your wallet. Certificate files are never uploaded; only their
+          fingerprints are recorded on the Sepolia test network.
+        </p>
       </header>
       <IssuerPanel />
     </div>

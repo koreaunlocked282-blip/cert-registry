@@ -6,6 +6,8 @@ import { useVerifyCertificate } from "@/hooks/use-verify";
 import { ResultCard } from "./result-card";
 import { Notice } from "@/components/ui/notice";
 import { HashProgressBar } from "@/components/hash/hash-progress";
+import { VerifySteps } from "./verify-steps";
+import { currentVerifyStep } from "@/lib/verify-steps";
 
 /**
  * Public verification. The file is hashed in this browser from its exact bytes. The file itself
@@ -55,15 +57,23 @@ export function VerifyPanel() {
     void verify(value);
   }
 
+  const step = currentVerifyStep({
+    hashing,
+    hasLocalFingerprint: localInfo !== null,
+    phase: outcome.phase,
+  });
+
   return (
     <div className="space-y-8">
+      <VerifySteps current={step} />
+
       <section className="space-y-3">
         <h2 className="section-title">1. Choose the document</h2>
         <p className="text-sm text-slate-600">
           Pick the exact file you received. Any change to a single byte, including re-saving or re-exporting it, produces
           a different fingerprint and will show NOT FOUND.
         </p>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-10 text-center transition hover:border-sky-400 hover:bg-sky-50">
+        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-10 text-center transition hover:border-sky-400 hover:bg-sky-50 focus-within:ring-2 focus-within:ring-sky-600 focus-within:ring-offset-2">
           <span className="font-medium">{hashing ? "Hashing in your browser..." : "Select a PDF or image"}</span>
           <span className="text-xs text-slate-500">The file stays on this device.</span>
           <input
