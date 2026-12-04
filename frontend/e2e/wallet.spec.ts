@@ -50,7 +50,7 @@ test("wrong network: notice and a switch button, and writes stay blocked", async
   await page.goto("/admin");
   await expect(page.getByText("wrong network")).toBeVisible();
   await expect(page.getByRole("button", { name: "Switch network" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve issuer" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Review approval" })).toBeDisabled();
 });
 
 test("connected on Sepolia but unconfigured: writes explain why they are disabled", async ({ page }) => {

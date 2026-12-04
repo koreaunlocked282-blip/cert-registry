@@ -50,7 +50,9 @@ test("issuer page: write buttons stay disabled without a file or wallet", async 
 
 test("admin page: empty state for approved issuers before deployment", async ({ page }) => {
   await page.goto("/admin");
-  await expect(page.getByText("Not available yet. The list needs a deployed contract.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve issuer" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Remove issuer" })).toBeDisabled();
+  await expect(
+    page.getByText("The contract address or deployment block is not configured, so the issuer list cannot be loaded."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review approval" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Review removal" })).toBeDisabled();
 });
