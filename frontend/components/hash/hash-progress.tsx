@@ -15,7 +15,7 @@ export function HashProgressBar({ progress }: { progress: HashProgress }) {
     const pct =
       progress.total === 0 ? 100 : Math.min(100, Math.round((progress.loaded / progress.total) * 100));
     return (
-      <div className="panel space-y-2 text-sm" aria-live="polite">
+      <div className="panel space-y-3 text-sm" aria-live="polite">
         <div
           role="progressbar"
           aria-label="Reading the file in your browser"
@@ -24,12 +24,12 @@ export function HashProgressBar({ progress }: { progress: HashProgress }) {
           aria-valuenow={pct}
           className="space-y-2"
         >
-          <div className="flex justify-between font-medium text-slate-800">
+          <div className="flex justify-between font-semibold text-navy-900">
             <span>Reading the file in your browser</span>
             <span className="tabular-nums">{pct}%</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-sky-100">
-            <div className="h-full rounded-full bg-sky-600 transition-[width] duration-200" style={{ width: `${pct}%` }} />
+          <div className="h-2.5 overflow-hidden rounded-full bg-navy-100">
+            <div className="h-full rounded-full bg-gradient-to-r from-navy-700 via-sky-500 to-violet-500 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
           </div>
         </div>
         <p className="text-xs text-slate-500">
@@ -39,11 +39,11 @@ export function HashProgressBar({ progress }: { progress: HashProgress }) {
     );
   }
   return (
-    <div className="panel space-y-2 text-sm" aria-live="polite">
+    <div className="panel space-y-3 text-sm" aria-live="polite">
       <div role="progressbar" aria-label="Computing the SHA-256 fingerprint" aria-busy="true" className="space-y-2">
-        <p className="font-medium text-slate-800">Computing the SHA-256 fingerprint</p>
-        <div className="h-2 overflow-hidden rounded-full bg-sky-100">
-          <div className="indeterminate-bar h-full w-1/3 rounded-full bg-sky-600" />
+        <p className="font-semibold text-navy-900">Computing the SHA-256 fingerprint</p>
+        <div className="h-2.5 overflow-hidden rounded-full bg-navy-100">
+          <div className="indeterminate-bar h-full w-1/3 rounded-full bg-gradient-to-r from-navy-700 via-sky-500 to-violet-500" />
         </div>
       </div>
       <p className="text-xs text-slate-500">

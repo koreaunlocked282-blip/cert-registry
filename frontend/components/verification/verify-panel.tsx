@@ -20,6 +20,7 @@ export function VerifyPanel() {
   const [localInfo, setLocalInfo] = useState<{ fingerprint: Fingerprint; byteLength: number } | null>(null);
   const [manual, setManual] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const { outcome, verify, reset } = useVerifyCertificate();
 
   async function onFile(file: File | undefined) {
@@ -73,9 +74,35 @@ export function VerifyPanel() {
           Pick the exact file you received. Any change to a single byte, including re-saving or re-exporting it, produces
           a different fingerprint and will show NOT FOUND.
         </p>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-10 text-center transition hover:border-sky-400 hover:bg-sky-50 focus-within:ring-2 focus-within:ring-sky-600 focus-within:ring-offset-2">
-          <span className="font-medium">{hashing ? "Hashing in your browser..." : "Select a PDF or image"}</span>
-          <span className="text-xs text-slate-500">The file stays on this device.</span>
+        <label
+          data-active={hashing || dragOver ? "true" : "false"}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!hashing) setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            if (!hashing) void onFile(e.dataTransfer.files[0]);
+          }}
+          className="dropzone group flex cursor-pointer flex-col items-center gap-3 px-6 py-12 text-center sm:py-14"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-navy-700 to-violet-500 text-white shadow-[0_14px_30px_-14px_rgb(11_29_58/0.6)] transition-transform duration-300 group-hover:-translate-y-1"
+          >
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V4m0 0-4 4m4-4 4 4" />
+              <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
+            </svg>
+          </span>
+          <span className="text-base font-semibold text-navy-900">
+            {hashing ? "Hashing in your browser..." : "Select a PDF or image"}
+          </span>
+          <span className="max-w-sm text-sm leading-relaxed text-slate-600">
+            Drop the file or choose it from your device. The file stays on this device.
+          </span>
           <input
             type="file"
             accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"

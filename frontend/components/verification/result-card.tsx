@@ -1,11 +1,55 @@
+import type { ReactNode } from "react";
 import { addressExplorerUrl, txExplorerUrl } from "@/lib/chain";
 import { STATE_COPY, type CertificateRecord } from "@/lib/status";
+import { presentationFor } from "@/lib/result-presentation";
 
-const TONE_CLASS = {
-  good: "border-emerald-300 border-l-4 border-l-emerald-500 bg-emerald-50",
-  bad: "border-red-300 border-l-4 border-l-red-500 bg-red-50",
-  neutral: "border-slate-300 border-l-4 border-l-slate-400 bg-white",
-} as const;
+function formatUtc(d: Date): string {
+  return `${d.toLocaleString("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })} UTC`;
+}
+
+function ResultIcon({ kind }: { kind: "check" | "cross" | "search" }) {
+  const common = { viewBox: "0 0 20 20", className: "h-5 w-5", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (kind === "check") {
+    return (
+      <svg aria-hidden="true" {...common}>
+        <path d="M4.5 10.5 8 14l7.5-8" />
+      </svg>
+    );
+  }
+  if (kind === "cross") {
+    return (
+      <svg aria-hidden="true" {...common}>
+        <path d="m6 6 8 8M14 6l-8 8" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" {...common}>
+      <circle cx="9" cy="9" r="5" />
+      <path d="m13 13 3.5 3.5" />
+    </svg>
+  );
+}
+
+function Field({ label, help, children }: { label: string; help: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1 border-t border-slate-100 py-4 first:border-t-0 first:pt-0 sm:grid-cols-[13rem_1fr] sm:gap-6">
+      <dt className="space-y-0.5">
+        <span className="block text-sm font-semibold text-navy-900">{label}</span>
+        <span className="block text-xs leading-relaxed text-slate-500">{help}</span>
+      </dt>
+      <dd className="min-w-0 text-sm text-slate-800">{children}</dd>
+    </div>
+  );
+}
 
 export function ResultCard({
   record,
@@ -15,62 +59,74 @@ export function ResultCard({
   issuanceTxHash: `0x${string}` | null;
 }) {
   const copy = STATE_COPY[record.state];
+  const pres = presentationFor(record.state);
   return (
-    <section
-      aria-live="polite"
-      className={`space-y-4 rounded-lg border p-5 animate-fade-in ${TONE_CLASS[copy.tone]}`}
-    >
-      <h2 className="text-2xl font-bold tracking-wide">{copy.label}</h2>
-      <p className="text-sm text-slate-800">{copy.meaning}</p>
-      {record.state === "valid" && (
-        <p className="text-sm text-slate-700">
-          Issuer approval is checked separately, and it can change after registration. A VALID result does not show whether that issuer is approved today.
-        </p>
-      )}
-      <dl className="grid gap-3 text-sm sm:grid-cols-[max-content_1fr]">
-        <dt className="font-medium text-slate-600">File fingerprint (SHA-256)</dt>
-        <dd>
-          <code className="break-all">{record.fingerprint}</code>
-        </dd>
-        {record.state !== "not_found" && (
-          <>
-            <dt className="font-medium text-slate-600">Issuer</dt>
-            <dd>
-              <a
-                className="break-all underline"
-                href={addressExplorerUrl(record.issuer)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {record.issuer}
-              </a>
-            </dd>
-            <dt className="font-medium text-slate-600">Registered</dt>
-            <dd>{record.issuedAt.toISOString()}</dd>
-          </>
+    <section aria-live="polite" className="result-card animate-slide-up">
+      <div className={`result-band ${pres.band}`}>
+        <span className="result-band-icon">
+          <ResultIcon kind={pres.icon} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold tracking-wide">{copy.label}</h2>
+          <p className="mt-0.5 text-sm text-white/85">
+            {record.state === "valid" ? "Registered and not revoked" : record.state === "revoked" ? "Registered, then revoked" : "No registration for this exact file"}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-5 p-6">
+        <p className="text-sm leading-relaxed text-slate-800">{copy.meaning}</p>
+        {record.state === "valid" && (
+          <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm leading-relaxed text-navy-900">
+            This check covers the fingerprint only. It does not confirm who the document describes or that its content is
+            accurate.
+          </p>
         )}
-        {record.state === "revoked" && record.revokedAt && (
-          <>
-            <dt className="font-medium text-slate-600">Revoked</dt>
-            <dd>{record.revokedAt.toISOString()}</dd>
-          </>
-        )}
-        {issuanceTxHash && (
-          <>
-            <dt className="font-medium text-slate-600">Registration transaction</dt>
-            <dd>
+
+        <dl className="text-sm">
+          <Field label="File fingerprint" help="A SHA-256 digest of the exact bytes of the file.">
+            <code className="block break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">{record.fingerprint}</code>
+          </Field>
+          {record.state !== "not_found" && (
+            <>
+              <Field label="Issuer" help="The wallet address that registered this file.">
+                <a
+                  className="muted-link break-all font-mono text-xs text-navy-700"
+                  href={addressExplorerUrl(record.issuer)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {record.issuer}
+                </a>
+              </Field>
+              <Field label="Registered" help="When the registration was recorded on-chain.">
+                <time dateTime={record.issuedAt.toISOString()} title={record.issuedAt.toISOString()}>
+                  {formatUtc(record.issuedAt)}
+                </time>
+              </Field>
+            </>
+          )}
+          {record.state === "revoked" && record.revokedAt && (
+            <Field label="Revoked" help="When the issuer revoked this registration.">
+              <time dateTime={record.revokedAt.toISOString()} title={record.revokedAt.toISOString()}>
+                {formatUtc(record.revokedAt)}
+              </time>
+            </Field>
+          )}
+          {issuanceTxHash && (
+            <Field label="Registration transaction" help="The public transaction that recorded this file.">
               <a
-                className="break-all underline"
+                className="muted-link break-all font-mono text-xs text-navy-700"
                 href={txExplorerUrl(issuanceTxHash)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 {issuanceTxHash}
               </a>
-            </dd>
-          </>
-        )}
-      </dl>
+            </Field>
+          )}
+        </dl>
+      </div>
     </section>
   );
 }

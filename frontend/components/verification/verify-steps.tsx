@@ -16,22 +16,28 @@ export function VerifySteps({ current }: { current: VerifyStepId }) {
             <li
               key={step.id}
               aria-current={active ? "step" : undefined}
-              className={`rounded-lg border p-3 text-sm transition-colors ${
+              className={`relative overflow-hidden rounded-2xl border p-4 text-sm transition-all duration-300 ${
                 active
-                  ? "border-sky-500 bg-sky-50"
+                  ? "border-sky-300 bg-white shadow-[0_18px_36px_-22px_rgb(11_29_58/0.45)] ring-1 ring-sky-200"
                   : done
-                    ? "border-emerald-200 bg-emerald-50/50"
-                    : "border-slate-200 bg-white text-slate-500"
+                    ? "border-emerald-200 bg-emerald-50/60"
+                    : "border-slate-200 bg-white/60 text-slate-500"
               }`}
             >
-              <div className="flex items-center gap-2 font-medium text-slate-900">
+              {active && (
                 <span
                   aria-hidden="true"
-                  className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${
+                  className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-700 via-sky-500 to-violet-500"
+                />
+              )}
+              <div className="flex items-center gap-2.5 font-semibold text-navy-900">
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                     done
                       ? "bg-emerald-600 text-white"
                       : active
-                        ? "bg-sky-600 text-white"
+                        ? "bg-gradient-to-br from-navy-700 to-violet-500 text-white"
                         : "bg-slate-200 text-slate-600"
                   }`}
                 >
@@ -39,7 +45,7 @@ export function VerifySteps({ current }: { current: VerifyStepId }) {
                 </span>
                 <span>{step.label}</span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">{step.detail}</p>
+              <p className="mt-2 pl-9 text-xs leading-relaxed text-slate-600">{step.detail}</p>
               <span className="sr-only">{done ? " (done)" : active ? " (current step)" : " (not started)"}</span>
             </li>
           );
