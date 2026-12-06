@@ -15,5 +15,8 @@ export function blockRanges(fromBlock: bigint, toBlock: bigint, chunkSize: bigin
   return ranges;
 }
 
-/** Block range size per log query. Conservative, so common public endpoints accept it. */
-export const LOG_CHUNK_SIZE = 10_000n;
+/**
+ * Block range size per log query. Public Sepolia endpoints refuse log queries spanning more
+ * than 1,000 blocks ("Maximum allowed number of requested blocks is 1000"), so this must not exceed 1,000.
+ */
+export const LOG_CHUNK_SIZE = 1_000n;

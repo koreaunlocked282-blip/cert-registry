@@ -1,6 +1,7 @@
 import type { PublicClient } from "viem";
 import { REGISTRY_ABI } from "./contract";
 import { blockRanges, LOG_CHUNK_SIZE } from "./events";
+import { withRetry, type RetryOptions } from "./retry";
 
 type LogClient = Pick<PublicClient, "getLogs" | "getBlockNumber">;
 
@@ -20,17 +21,22 @@ export async function getRegistryLogs(
   eventName: "CertificateIssued" | "CertificateRevoked" | "IssuerAdded" | "IssuerRemoved",
   fromBlock: bigint,
   args?: Record<string, unknown>,
+  retryOptions?: RetryOptions,
 ) {
-  const latest = await client.getBlockNumber();
+  const latest = await withRetry(() => client.getBlockNumber(), retryOptions);
   const logs: Awaited<ReturnType<LogClient["getLogs"]>> = [];
   for (const range of blockRanges(fromBlock, latest, LOG_CHUNK_SIZE)) {
-    const part = await client.getLogs({
-      address: contractAddress,
-      event: eventItem(eventName) as never,
-      args: args as never,
-      fromBlock: range.fromBlock,
-      toBlock: range.toBlock,
-    });
+    // Each chunk is retried on its own, so a rate-limited chunk does not repeat the chunks before it.
+    const part = await withRetry(() =>
+      client.getLogs({
+        address: contractAddress,
+        event: eventItem(eventName) as never,
+        args: args as never,
+        fromBlock: range.fromBlock,
+        toBlock: range.toBlock,
+      }),
+      retryOptions,
+    );
     logs.push(...part);
   }
   return logs;
