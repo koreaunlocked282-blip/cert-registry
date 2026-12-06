@@ -33,6 +33,7 @@ export function IssuerPanel() {
     requiredAccount: undefined,
     isIssuer,
     role: "issuer",
+    roleError: roleError !== null && roleError !== undefined,
   };
   const gate = gateWrite(gateInput);
   const tx = useRegistryWrite(gateInput, wallet.provider);
@@ -195,7 +196,15 @@ export function IssuerPanel() {
         <div className="stat">
           <p className="eyebrow">Issuer status</p>
           <p className="mt-2 text-sm font-semibold text-slate-900">
-            {!account ? "No wallet connected" : isIssuer === undefined ? "Checking..." : isIssuer ? "Approved issuer" : "Not approved"}
+            {!account
+              ? "No wallet connected"
+              : roleError
+                ? "Could not verify"
+                : isIssuer === undefined
+                  ? "Checking..."
+                  : isIssuer
+                    ? "Approved issuer"
+                    : "Not approved"}
           </p>
         </div>
         <div className="stat">

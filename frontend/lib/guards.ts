@@ -17,6 +17,7 @@ export type WriteGate =
         | "wallet-missing"
         | "wrong-network"
         | "checking-permission"
+        | "role-unverified"
         | "not-authorized";
       message: string;
     };
@@ -31,9 +32,13 @@ export type GateInput = {
   requiredAccount?: string | undefined;
   /** For issuer actions: result of isIssuer(account). Undefined while checking. */
   isIssuer?: boolean | undefined;
+  /** True when the on-chain role read failed. Writes stay disabled and the UI must not say "not the admin". */
+  roleError?: boolean;
   /** For admin actions: whether the account equals admin(). Undefined while checking. */
   role: "admin" | "issuer";
 };
+
+export const ROLE_VERIFY_MESSAGE = "Could not verify your role. Try again.";
 
 export function gateWrite(input: GateInput): WriteGate {
   if (input.config.state === "unconfigured") {
@@ -47,6 +52,9 @@ export function gateWrite(input: GateInput): WriteGate {
   }
   if (input.chainId !== SUPPORTED_CHAIN_ID) {
     return { allowed: false, reason: "wrong-network", message: "Switch your wallet to Sepolia. Writes are not allowed on other networks." };
+  }
+  if (input.roleError) {
+    return { allowed: false, reason: "role-unverified", message: ROLE_VERIFY_MESSAGE };
   }
   if (input.role === "admin") {
     if (input.requiredAccount === undefined) {

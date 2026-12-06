@@ -4,8 +4,12 @@ import { useEffect, useState } from "react";
 import { frontendConfig } from "@/lib/config";
 import { createReadClient } from "@/lib/clients";
 import { readAdmin, readIsIssuer } from "@/lib/registry";
+import { ROLE_VERIFY_MESSAGE } from "@/lib/guards";
 
 const readClient = createReadClient(frontendConfig);
+
+/** Shown whenever the on-chain role cannot be read. Never shown as "Not the admin". */
+export const ROLE_VERIFY_ERROR = ROLE_VERIFY_MESSAGE;
 
 /**
  * Reads the admin address from the contract. undefined = still loading or not configured.
@@ -19,7 +23,7 @@ export function useAdminAddress() {
     let cancelled = false;
     readAdmin(readClient, frontendConfig.contractAddress)
       .then((a) => !cancelled && setAdmin(a))
-      .catch(() => !cancelled && setError("Could not read the admin address from the contract. Check the network connection and try again."));
+      .catch(() => !cancelled && setError(ROLE_VERIFY_ERROR));
     return () => {
       cancelled = true;
     };
@@ -47,6 +51,6 @@ export function useIsIssuer(account: `0x${string}` | undefined) {
   }, [account]);
 
   const current = result && account && result.forAccount === account ? result : null;
-  const error = account && current && current.isIssuer === null ? "Could not check issuer status on-chain." : null;
+  const error = account && current && current.isIssuer === null ? ROLE_VERIFY_ERROR : null;
   return { isIssuer: current ? (current.isIssuer ?? undefined) : undefined, error };
 }

@@ -172,8 +172,8 @@ export default function HomePage() {
       </section>
 
       <p className="text-sm text-slate-600">
-        This is a Sepolia test-network build. Issuing and revoking are limited to approved issuer wallets, and both are
-        disabled until the registry contract is configured.
+        This is a Sepolia test-network build. Issuing and revoking are limited to approved issuer wallets. Each action is
+        checked by the wallet and by the contract before it is sent.
       </p>
     </div>
   );

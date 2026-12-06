@@ -83,6 +83,7 @@ export function AdminPanel() {
     requiredAccount: admin,
     isIssuer: undefined,
     role: "admin",
+    roleError: adminError !== null,
   };
   const gate = gateWrite(gateInput);
   const tx = useRegistryWrite(gateInput, wallet.provider);
@@ -272,7 +273,16 @@ export function AdminPanel() {
     : wallet.chainId === SUPPORTED_CHAIN_ID
       ? "Sepolia (11155111)"
       : "Wrong network. Switch to Sepolia.";
-  const roleText = isAdmin ? "Registry admin" : wallet.account ? "Not the admin" : "No wallet connected";
+  // "Not the admin" is only shown when the admin address was read and differs. A failed read is never a "no".
+  const roleText = !wallet.account
+    ? "No wallet connected"
+    : adminError
+      ? "Could not verify"
+      : admin === undefined
+        ? "Checking..."
+        : isAdmin
+          ? "Registry admin"
+          : "Not the admin";
   const lastTxText =
     tx.state.phase === "idle"
       ? "None this session"
