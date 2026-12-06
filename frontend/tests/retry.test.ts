@@ -66,7 +66,7 @@ describe("withRetry", () => {
     );
     expect(result).toBe(42);
     expect(calls).toBe(3);
-    expect(waits).toEqual([500, 1000]);
+    expect(waits).toEqual([1000, 2000]);
   });
 
   it("stops at once on a non-transient error", async () => {
@@ -113,17 +113,17 @@ describe("withRetry", () => {
 });
 
 describe("default retry budget", () => {
-  it("rides out a rate-limit burst of six failures in a row", async () => {
+  it("rides out a rate-limit burst of ten failures in a row", async () => {
     let calls = 0;
     const result = await withRetry(
       async () => {
         calls++;
-        if (calls <= 6) throw new Error("Rate limit exceeded. Upgrade your plan");
+        if (calls <= 10) throw new Error("Rate limit exceeded. Upgrade your plan");
         return "ok";
       },
       { random: () => 0.5, sleep: async () => {} },
     );
     expect(result).toBe("ok");
-    expect(calls).toBe(7);
+    expect(calls).toBe(11);
   });
 });

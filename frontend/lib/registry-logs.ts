@@ -4,7 +4,7 @@ import { blockRanges, LOG_CHUNK_SIZE } from "./events";
 import { withRetry, type RetryOptions } from "./retry";
 
 /** Pause between log requests, in milliseconds. */
-const CHUNK_PAUSE_MS = 250;
+const CHUNK_PAUSE_MS = 1_000;
 const sleepMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type LogClient = Pick<PublicClient, "getLogs" | "getBlockNumber">;
