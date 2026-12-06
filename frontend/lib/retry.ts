@@ -21,10 +21,12 @@ export type RetryOptions = {
   isRetryable?: (error: unknown) => boolean;
 };
 
+// The public Sepolia endpoint rate-limits in bursts that can last several seconds,
+// so the budget covers roughly 40 seconds of waiting in the worst case (jittered).
 export const DEFAULT_RETRY: Required<Omit<RetryOptions, "random" | "sleep" | "isRetryable">> = {
-  maxAttempts: 6,
-  baseDelayMs: 500,
-  maxDelayMs: 8_000,
+  maxAttempts: 8,
+  baseDelayMs: 1_000,
+  maxDelayMs: 10_000,
 };
 
 const TRANSIENT_PATTERN =
