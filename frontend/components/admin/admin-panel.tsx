@@ -10,6 +10,7 @@ import { buildAddressWrite, type RegistryWrite } from "@/lib/writes";
 import { readIsIssuer, sameAddress } from "@/lib/registry";
 import { getRegistryLogs } from "@/lib/registry-logs";
 import {
+  issuerCountText,
   planIssuerChange,
   replayIssuerEvents,
   verifyIssuerState,
@@ -30,7 +31,7 @@ import { TxHistory, type HistoryRow, type HistoryStatus } from "@/components/his
 const readClient = createReadClient(frontendConfig);
 
 type ReadyPlan = Extract<IssuerPlan, { ok: true }>;
-type IssuersState = { status: "loading" | "ready" | "error"; list: string[]; message: string | null };
+type IssuersState = { status: "loading" | "ready" | "error"; loaded: boolean; list: string[]; message: string | null };
 
 /** Reads isIssuer(address). undefined means the read failed, which is never treated as "not an issuer". */
 async function readOnChain(address: `0x${string}`): Promise<boolean | undefined> {
@@ -100,7 +101,7 @@ export function AdminPanel() {
   // The change that was sent, kept so its result can be checked on-chain after confirmation.
   const lastPlanRef = useRef<ReadyPlan | null>(null);
   const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
-  const [issuers, setIssuers] = useState<IssuersState>({ status: "loading", list: [], message: null });
+  const [issuers, setIssuers] = useState<IssuersState>({ status: "loading", loaded: false, list: [], message: null });
   const [historyStatus, setHistoryStatus] = useState<HistoryStatus>("idle");
   const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -114,9 +115,9 @@ export function AdminPanel() {
     (async () => {
       try {
         const list = await fetchIssuerList();
-        if (!cancelled) setIssuers({ status: "ready", list, message: null });
+        if (!cancelled) setIssuers({ status: "ready", loaded: true, list, message: null });
       } catch {
-        if (!cancelled) setIssuers((prev) => ({ status: "error", list: prev.list, message: ISSUER_LIST_ERROR }));
+        if (!cancelled) setIssuers((prev) => ({ status: "error", loaded: prev.loaded, list: prev.list, message: ISSUER_LIST_ERROR }));
       }
     })();
     return () => {
@@ -126,12 +127,12 @@ export function AdminPanel() {
 
   /** Refresh button and post-transaction reload. Marks the list as loading first. */
   const loadIssuers = useCallback(async () => {
-    setIssuers((prev) => ({ status: "loading", list: prev.list, message: null }));
+    setIssuers((prev) => ({ status: "loading", loaded: prev.loaded, list: prev.list, message: null }));
     try {
       const list = await fetchIssuerList();
-      setIssuers({ status: "ready", list, message: null });
+      setIssuers({ status: "ready", loaded: true, list, message: null });
     } catch {
-      setIssuers((prev) => ({ status: "error", list: prev.list, message: ISSUER_LIST_ERROR }));
+      setIssuers((prev) => ({ status: "error", loaded: prev.loaded, list: prev.list, message: ISSUER_LIST_ERROR }));
     }
   }, []);
 
@@ -331,7 +332,7 @@ export function AdminPanel() {
           </div>
           <div className="stat">
             <p className="eyebrow">Approved issuers</p>
-            <p className="stat-value mt-2">{issuers.status === "error" && issuers.list.length === 0 ? "—" : issuers.list.length}</p>
+            <p className="stat-value mt-2">{issuerCountText(issuers)}</p>
           </div>
           <div className="stat">
             <p className="eyebrow">Last transaction</p>

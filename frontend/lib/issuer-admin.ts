@@ -105,3 +105,21 @@ export function replayIssuerEvents(events: IssuerEvent[]): string[] {
   }
   return [...active].sort();
 }
+
+/** What the approved-issuers count shows. A count is only shown once a list was read from the chain. */
+export type IssuerCountState = {
+  status: "loading" | "ready" | "error";
+  /** True once a list has been read successfully in this view. */
+  loaded: boolean;
+  list: readonly string[];
+};
+
+/**
+ * The count text for the dashboard. Never a zero unless the chain was read successfully.
+ * - Not loaded yet: "Loading…" while reading, "—" after a failed read.
+ * - Loaded: the count of the last successful read (shown while refreshing or after a later failure).
+ */
+export function issuerCountText(state: IssuerCountState): string {
+  if (!state.loaded) return state.status === "error" ? "—" : "Loading…";
+  return String(state.list.length);
+}
